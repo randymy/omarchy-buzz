@@ -318,6 +318,11 @@ class HelperFetch(PackageFixture):
         self.version = json.loads((ROOT / "manifest.json").read_text())["version"]
         self.files = {self.archive.name: self.archive.read_bytes(), self.sidecar.name: self.sidecar.read_bytes()}
         self.cache = self.home / ".cache/omarchy-buzz/helper/releases" / self.version
+        arch = installer.MACHINES[platform.machine()]
+        self.pins = {self.version: {arch: hashlib.sha256(self.archive.read_bytes()).hexdigest()}}
+        pin_patch = patch.object(installer, "RELEASE_ARCHIVE_SHA256", self.pins)
+        pin_patch.start()
+        self.addCleanup(pin_patch.stop)
 
     def serve(self, files=None, **options):
         opener = FakeOpener(self.files if files is None else files, **options)
@@ -344,6 +349,60 @@ class HelperFetch(PackageFixture):
             self.assertEqual(downloaded.stat().st_mode & 0o777, 0o600)
         self.assertTrue(all(p.is_file() for p in self.paths().values()))
         self.assertIn(("enable", "--now", "omarchy-buzz.socket"), self.calls)
+
+    def test_replaced_archive_and_matching_sidecar_never_execute(self):
+        # A release editor replaces the binary and recomputes every sidecar
+        # field. Internal consistency must not override the source pin.
+        output = io.BytesIO()
+        with tarfile.open(self.archive, "r:gz") as source:
+            members = [(member, source.extractfile(member).read()) for member in source.getmembers()]
+        binary_name = next(m.name for m, _ in members if m.name.endswith("/bin/omarchy-buzz"))
+        binary = next(data for m, data in members if m.name == binary_name) + b"replacement"
+        sidecar = json.loads(self.sidecar.read_text())
+        sidecar["version"]["binarySha256"] = hashlib.sha256(binary).hexdigest()
+        with tarfile.open(fileobj=output, mode="w:gz") as target:
+            for member, data in members:
+                if member.name == binary_name:
+                    data = binary
+                elif member.name.endswith("/version.json"):
+                    data = json.dumps(sidecar["version"]).encode()
+                member.size = len(data)
+                target.addfile(member, io.BytesIO(data))
+        payload = output.getvalue()
+        sidecar["artifacts"][0].update(sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload))
+        self.files.update({self.archive.name: payload, self.sidecar.name: json.dumps(sidecar).encode()})
+        # Demonstrate that the old sidecar-only boundary would accept this
+        # internally consistent replacement, without executing it.
+        self.archive.write_bytes(payload)
+        self.sidecar.write_text(json.dumps(sidecar))
+        content, _ = installer.read_package(self.archive, self.sidecar)
+        self.assertEqual(content["bin/omarchy-buzz"], binary)
+        self.serve()
+        for dry_run in (False, True):
+            with self.subTest(dry_run=dry_run):
+                with self.assertRaisesRegex(ValueError, "reviewed SHA-256 pin"):
+                    installer.fetch(self.home, self.version, dry_run=dry_run)
+                self.assert_nothing_installed()
+                self.version_run.assert_not_called()
+
+    def test_missing_or_invalid_pin_refuses_before_download(self):
+        opener = self.serve()
+        arch = installer.MACHINES[platform.machine()]
+        for pin in (None, "", "not-a-digest", "A" * 64):
+            with self.subTest(pin=pin):
+                self.pins[self.version] = {} if pin is None else {arch: pin}
+                with self.assertRaisesRegex(ValueError, "no reviewed release SHA-256 pin"):
+                    installer.fetch(self.home, self.version)
+        self.assertEqual(opener.requests, [])
+        self.assertFalse(self.cache.exists())
+        self.version_run.assert_not_called()
+
+    def test_wrong_checkout_version_refuses_before_download(self):
+        opener = self.serve()
+        with self.assertRaisesRegex(ValueError, "match this checkout"):
+            installer.fetch(self.home, "9.9.9")
+        self.assertEqual(opener.requests, [])
+        self.version_run.assert_not_called()
 
     def test_fetch_checksum_mismatch_installs_nothing(self):
         sidecar = json.loads(self.files[self.sidecar.name])

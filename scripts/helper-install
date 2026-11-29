@@ -55,6 +55,14 @@ MAX_SIDECAR = 64 * 1024
 # release downloads today; objects is the older host).
 RELEASES = "https://github.com/randymy/omarchy-buzz/releases/download/"
 DOWNLOAD_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+# Archive digests are reviewed source, never learned from release sidecars at
+# install time. See docs/RELEASE_PINS.md for provenance and the update process.
+RELEASE_ARCHIVE_SHA256 = {
+    "0.0.30": {
+        "aarch64": "886c1a1d450f7b937081d9fa393742465f5e994cd18c99d419faa4b5685c0d7e",
+        "x86_64": "5b5137fd01b7061bd16fd755ad26f20e29cf45f64ecb6aaf2a8c6af578d64c22",
+    },
+}
 DOWNLOAD_TIMEOUT = 60
 VERSION_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?"
 MACHINES = {"aarch64": "aarch64", "arm64": "aarch64", "x86_64": "x86_64"}
@@ -153,13 +161,17 @@ def architecture(data):
     return {62: "x86_64", 183: "aarch64"}[machine]
 
 
-def read_package(archive, sidecar, machine=None):
+def read_package(archive, sidecar, machine=None, *, expected_sha256=None):
     """Validate a package against its sidecar and this checkout. `machine` is
     the architecture the package must be for (default: this machine's)."""
     if (not regular(archive) or not regular(sidecar) or archive.stat().st_size > MAX_ARCHIVE
             or sidecar.stat().st_size > MAX_SIDECAR):
         raise ValueError("package and checksum must be regular, bounded files")
     payload = archive.read_bytes()
+    # Check the very bytes we will parse and execute, not an earlier read of
+    # the cache file. The downloaded sidecar is not the trust anchor.
+    if expected_sha256 is not None and digest(payload) != expected_sha256:
+        raise ValueError("release archive differs from the reviewed SHA-256 pin")
     checksum = json.loads(sidecar.read_text())
     if not isinstance(checksum, dict):
         raise ValueError("invalid checksum document")
@@ -323,8 +335,8 @@ def restore(paths, saved, home):
     systemctl("daemon-reload")
 
 
-def install(home, archive, sidecar, dry_run=False):
-    content, metadata = read_package(archive, sidecar)
+def install(home, archive, sidecar, dry_run=False, *, expected_sha256=None):
+    content, metadata = read_package(archive, sidecar, expected_sha256=expected_sha256)
     paths = destinations(home)
     existing = inspect_existing(paths, create=False, record=read_record(home))
     if dry_run:
@@ -427,6 +439,12 @@ def fetch(home, version, dry_run=False):
     arch = MACHINES.get(platform.machine())
     if arch is None:
         raise ValueError("no release package for this machine's architecture")
+    if version != json.loads((ROOT / "manifest.json").read_text()).get("version"):
+        raise ValueError("release version must match this checkout")
+    expected_sha256 = RELEASE_ARCHIVE_SHA256.get(version, {}).get(arch)
+    if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha256):
+        raise ValueError("no reviewed release SHA-256 pin for this version and architecture; "
+                         "update to a checkout containing reviewed release pins")
     destinations(home)
     stem = f"omarchy-buzz-{version}-linux-{arch}"
     directory = home / ".cache/omarchy-buzz/helper/releases" / version
@@ -439,7 +457,7 @@ def fetch(home, version, dry_run=False):
         # Saved owner-readable only; nothing downloaded is ever made executable.
         put(path, download(opener, base + path.name, limit, deadline), 0o600)
     print(f"Downloaded {archive.name} and its checksum to {directory}")
-    install(home, archive, sidecar, dry_run)
+    install(home, archive, sidecar, dry_run, expected_sha256=expected_sha256)
 
 
 def uninstall(home, dry_run=False):

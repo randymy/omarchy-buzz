@@ -90,31 +90,34 @@ private keys are stored there.
 ## Install a release
 
 Releases on <https://github.com/randymy/omarchy-buzz/releases> carry prebuilt
-helper packages for ARM64 (`aarch64`) and x86-64 (`x86_64`). From a checkout of
-the matching tag (the installer checks the package against the checkout's
-version, Buzz pins and reviewed scripts):
+helper packages for ARM64 (`aarch64`) and x86-64 (`x86_64`). Use a reviewed
+checkout containing the release's SHA-256 pins in `scripts/helper-install`,
+with the same helper version. The original `v0.0.30` tag predates these pins;
+use the subsequent installer-fix commit, not that tag's installer.
 
 ```bash
-python3 scripts/helper-install fetch --dry-run 0.0.21
-python3 scripts/helper-install fetch 0.0.21
+python3 scripts/helper-install fetch --dry-run 0.0.30
+python3 scripts/helper-install fetch 0.0.30
 ```
 
-`fetch` downloads only this machine's `omarchy-buzz-<version>-linux-<arch>.tar.gz`
-and its `.sha256.json` sidecar into `~/.cache/omarchy-buzz/helper/releases/<version>/`
+`fetch` requires a source-controlled archive digest for the exact version and
+architecture before downloading. It downloads this machine's package and
+`.sha256.json` sidecar into `~/.cache/omarchy-buzz/helper/releases/<version>/`
 (HTTPS only, redirects only to GitHub's asset hosts, bounded sizes, a 60-second
-limit; the files are saved owner-readable and never made executable), then runs
-the same checks and installation as `install`. To verify a release by hand,
-download its assets into one directory, including
-`omarchy-buzz-<version>-checksums.txt`, and run (add `--ignore-missing` if you
-downloaded only some of them):
+limit; files are saved owner-readable and never made executable). The exact
+archive bytes passed to package validation must match the checkout's SHA-256
+pin before parsing the archive, probing any binary, or changing installed files
+or units. Replacing both the release archive and its sidecar cannot change the
+accepted binary. Missing pins or changed archives fail closed, including with
+`--dry-run`; there is no fallback to the downloaded checksum as authority.
 
-```bash
-sha256sum -c omarchy-buzz-0.0.21-checksums.txt
-```
-
-The checksums and sidecars detect corruption; the assets are not signed, so
-they do not prove who built them. Each release's `build-<arch>.json` names the
-source commit and workflow run of its binary.
+The sidecar still checks internal consistency. Package validation also checks
+version, architecture, Buzz pins and reviewed scripts against the checkout.
+The source pin fixes the accepted bytes; it does not prove a safe or reproducible
+build. See [release pin provenance and updates](../docs/RELEASE_PINS.md).
+Do not bypass a failed release pin by switching to `install`: that separate
+local-build command assumes you independently trust the supplied artifact and
+its sidecar. It does not authenticate downloaded releases.
 
 ## Agent manager installation scope
 
