@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "AnsiArt.js" as AnsiArt
 
 // Brightness of grid (ANSI) avatar art: − and + in steps of 0.25 within 0.5–3.
@@ -22,7 +23,7 @@ RowLayout {
     text: "Brightness " + root.value.toFixed(2).replace(/0$/, "")
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption

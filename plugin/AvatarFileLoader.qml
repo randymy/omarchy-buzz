@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import Quickshell.Io
 import "AnsiArt.js" as AnsiArt
 
@@ -151,7 +152,7 @@ ColumnLayout {
     text: root.problem !== "" ? root.problem : root.status === "loaded" ? "Loaded" : ""
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption

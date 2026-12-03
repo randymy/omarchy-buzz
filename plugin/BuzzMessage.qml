@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "PlainText.js" as PlainText
 import "Links.js" as Links
 
@@ -111,19 +112,19 @@ Column {
       anchors.verticalCenter: parent.verticalCenter
       width: parent.width
       height: 1
-      color: Util.alpha(Color.foreground, 0.14)
+      color: Util.alpha(Commons.Color.foreground, 0.14)
     }
     Rectangle {
       anchors.centerIn: parent
       width: dayLabel.implicitWidth + Style.space(16)
       height: parent.height
-      color: Color.popups.background
+      color: Commons.Color.popups.background
       Text {
         id: dayLabel
         anchors.centerIn: parent
         text: root.row.dayBreak === true && root.service ? root.service.formatDay(root.row.time) : ""
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.7
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -163,7 +164,7 @@ Column {
         text: visible ? "↳ replying to " + (root.row.parentAuthor ? root.service.messageAuthorName(root.row.parentAuthor) : "an earlier reply") : ""
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.55
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -186,7 +187,7 @@ Column {
           textFormat: Text.PlainText
           elide: Text.ElideRight
           width: Math.min(implicitWidth, parent.width - stamp.width - agentTag.width - statusTag.width - presenceTag.width - parent.spacing * 4)
-          color: Color.accent
+          color: Commons.Color.accent
           font.family: Style.font.family
           font.pixelSize: Style.font.body
           font.bold: true
@@ -207,7 +208,7 @@ Column {
           // No explicit width: an emoji's implicit width must not depend on it.
           text: visible ? root.service.statusEmojiText(root.authorStatus) : ""
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           Controls.ToolTip.visible: statusHover.containsMouse && root.authorStatus && root.authorStatus.text !== ""
@@ -226,7 +227,7 @@ Column {
           width: visible ? implicitWidth : 0
           text: "agent"
           textFormat: Text.PlainText
-          color: Color.accent
+          color: Commons.Color.accent
           opacity: 0.8
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -245,7 +246,7 @@ Column {
           text: !root.ready ? "" : root.sample ? root.row.time
             : (root.showDate ? root.service.formatDay(root.row.time) + " " : "") + root.service.formatTime(root.row.time)
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -277,9 +278,9 @@ Column {
         wrapMode: TextEdit.Wrap
         readOnly: true
         selectByMouse: true
-        selectionColor: Util.alpha(Color.accent, 0.35)
-        selectedTextColor: Color.foreground
-        color: Color.foreground
+        selectionColor: Util.alpha(Commons.Color.accent, 0.35)
+        selectedTextColor: Commons.Color.foreground
+        color: Commons.Color.foreground
         opacity: root.row.unavailable ? 0.6 : 1
         font.family: Style.font.family
         font.pixelSize: Style.font.body
@@ -298,7 +299,7 @@ Column {
           wrapMode: Text.WrapAnywhere
           maximumLineCount: 3
           elide: Text.ElideRight
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.75
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -353,7 +354,7 @@ Column {
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            foreground: Util.alpha(Color.foreground, 0.6)
+            foreground: Util.alpha(Commons.Color.foreground, 0.6)
             focusable: true
             onClicked: root.linkMenu = -1
           }
@@ -366,7 +367,7 @@ Column {
         text: root.linkNote
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.75
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -385,8 +386,8 @@ Column {
           width: Math.min(parent ? parent.width : 0, Style.space(420))
           height: cardColumn.implicitHeight + Style.space(12)
           radius: Style.cornerRadius
-          color: Util.alpha(Color.foreground, 0.04)
-          border.color: Util.alpha(Color.foreground, 0.16)
+          color: Util.alpha(Commons.Color.foreground, 0.04)
+          border.color: Util.alpha(Commons.Color.foreground, 0.16)
           Component.onCompleted: root.service.wantThumbnail(root.row.id, modelData)
           Column {
             id: cardColumn
@@ -418,7 +419,7 @@ Column {
               Text {
                 text: card.modelData.kind === "image" ? "🖼" : card.modelData.kind === "video" ? "🎞" : "📄"
                 textFormat: Text.PlainText
-                color: Color.foreground
+                color: Commons.Color.foreground
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
               }
@@ -428,7 +429,7 @@ Column {
                 text: card.modelData.name
                 textFormat: Text.PlainText
                 elide: Text.ElideMiddle
-                color: Color.foreground
+                color: Commons.Color.foreground
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
                 Controls.ToolTip.visible: nameHover.containsMouse
@@ -444,7 +445,7 @@ Column {
                 objectName: "buzzAttachmentSize"
                 text: root.service.formatSize(card.modelData.size)
                 textFormat: Text.PlainText
-                color: Color.foreground
+                color: Commons.Color.foreground
                 opacity: 0.6
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -481,7 +482,7 @@ Column {
               text: card.note
               textFormat: Text.PlainText
               wrapMode: Text.Wrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.7
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -494,7 +495,7 @@ Column {
         visible: root.ready && !root.sample && root.row.attachmentsUnavailable === true
         text: "attachment unavailable"
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.5
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -508,7 +509,7 @@ Column {
           visible: !!root.row.reactions && root.row.reactions.seen > 0
           text: "👀 " + (root.row.reactions ? root.row.reactions.seen : 0)
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           Controls.ToolTip.visible: seenHover.containsMouse
@@ -524,7 +525,7 @@ Column {
           visible: !!root.row.reactions && root.row.reactions.working > 0
           text: "💬 " + (root.row.reactions ? root.row.reactions.working : 0)
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           Controls.ToolTip.visible: workingHover.containsMouse
@@ -550,12 +551,12 @@ Column {
           textFormat: TextEdit.PlainText
           wrapMode: TextEdit.Wrap
           readOnly: root.service && root.service.actionState === "sending"
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.body
           background: Rectangle {
-            color: Color.popups.background
-            border.color: editField.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+            color: Commons.Color.popups.background
+            border.color: editField.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
             radius: Style.cornerRadius
           }
           onTextChanged: if (text.length > 4096) text = text.slice(0, 4096)
@@ -590,7 +591,7 @@ Column {
             fontSize: Style.font.caption
             horizontalPadding: Style.space(6)
             verticalPadding: Style.space(2)
-            foreground: Util.alpha(Color.foreground, 0.6)
+            foreground: Util.alpha(Commons.Color.foreground, 0.6)
             focusable: true
             onClicked: root.cancelEdit()
           }
@@ -604,7 +605,7 @@ Column {
           anchors.verticalCenter: parent.verticalCenter
           text: "Delete this message for everyone?"
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
         }
@@ -628,7 +629,7 @@ Column {
           fontSize: Style.font.caption
           horizontalPadding: Style.space(6)
           verticalPadding: Style.space(2)
-          foreground: Util.alpha(Color.foreground, 0.6)
+          foreground: Util.alpha(Commons.Color.foreground, 0.6)
           focusable: true
           onClicked: root.confirmingDelete = false
         }
@@ -654,15 +655,15 @@ Column {
             width: chipText.implicitWidth + Style.space(12)
             height: chipText.implicitHeight + Style.space(4)
             radius: height / 2
-            color: mine ? Util.alpha(Color.accent, 0.22) : Util.alpha(Color.foreground, 0.06)
-            border.color: mine ? Color.accent : Util.alpha(Color.foreground, 0.2)
+            color: mine ? Util.alpha(Commons.Color.accent, 0.22) : Util.alpha(Commons.Color.foreground, 0.06)
+            border.color: mine ? Commons.Color.accent : Util.alpha(Commons.Color.foreground, 0.2)
             opacity: pending ? 0.5 : 1
             Text {
               id: chipText
               anchors.centerIn: parent
               text: chip.emoji + " " + chip.count + (chip.pending ? " …" : "")
               textFormat: Text.PlainText
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -764,7 +765,7 @@ Column {
             visible: reactionField.text !== "" && !(root.shown && root.service.validReactionEmoji(reactionField.text))
             text: "Use one emoji."
             textFormat: Text.PlainText
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -779,7 +780,7 @@ Column {
         text: root.actionNote
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.75
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -794,7 +795,7 @@ Column {
       fontSize: Style.font.caption
       horizontalPadding: Style.space(6)
       verticalPadding: Style.space(2)
-      foreground: Util.alpha(Color.foreground, 0.6)
+      foreground: Util.alpha(Commons.Color.foreground, 0.6)
       focusable: true
       onClicked: body.copyAll()
     }
@@ -807,7 +808,7 @@ Column {
       fontSize: Style.font.caption
       horizontalPadding: Style.space(6)
       verticalPadding: Style.space(2)
-      foreground: Util.alpha(Color.foreground, 0.6)
+      foreground: Util.alpha(Commons.Color.foreground, 0.6)
       opacity: rowHover.hovered || root.actionsOpen ? 1 : 0.4
       selected: root.actionsOpen
       focusable: true
@@ -833,7 +834,7 @@ Column {
       fontSize: Style.font.caption
       horizontalPadding: Style.space(6)
       verticalPadding: Style.space(2)
-      foreground: root.threadSelected || replies > 0 ? Color.foreground : Util.alpha(Color.foreground, 0.6)
+      foreground: root.threadSelected || replies > 0 ? Commons.Color.foreground : Util.alpha(Commons.Color.foreground, 0.6)
       selected: root.threadSelected
       focusable: true
       onClicked: root.threadRequested()

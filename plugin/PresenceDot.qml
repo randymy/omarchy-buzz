@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import qs.Commons
+import qs.Commons as Commons
 import "PlainText.js" as PlainText
 
 // A small presence dot (`presence`): green online, amber away, grey offline.
@@ -21,7 +22,7 @@ Rectangle {
   height: size
   radius: size / 2
   color: !!service && service.validPresenceState(presence) ? service.presenceColors[presence] : "transparent"
-  border.color: Color.background
+  border.color: Commons.Color.background
   border.width: Math.max(1, Style.space(1))
   Controls.ToolTip.visible: dotHover.containsMouse
   Controls.ToolTip.text: PlainText.tip(label)

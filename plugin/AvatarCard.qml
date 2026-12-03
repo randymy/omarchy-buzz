@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
+import qs.Commons as Commons
 import "Identicon.js" as Identicon
 import "AnsiArt.js" as AnsiArt
 
@@ -58,7 +59,7 @@ FocusScope {
   }
   Rectangle {
     anchors.fill: parent
-    color: Util.alpha(Color.popups.background, 0.6)
+    color: Util.alpha(Commons.Color.popups.background, 0.6)
     z: -1
   }
   Rectangle {
@@ -67,8 +68,8 @@ FocusScope {
     anchors.centerIn: parent
     width: Math.min(parent.width - Style.space(16), content.implicitWidth + Style.space(24))
     height: Math.min(parent.height - Style.space(16), content.implicitHeight + Style.space(24))
-    color: Color.popups.background
-    border.color: Color.popups.border
+    color: Commons.Color.popups.background
+    border.color: Commons.Color.popups.border
     border.width: Math.max(1, Style.space(1))
     radius: Style.cornerRadius
     clip: true
@@ -85,7 +86,7 @@ FocusScope {
         implicitWidth: root.grid ? root.grid.cols * root.cellWidth : 0
         implicitHeight: root.grid ? root.grid.rows * root.cellWidth * 2 : 0
         readonly property var grid: root.opened ? root.grid : null
-        readonly property color ink: Color.foreground
+        readonly property color ink: Commons.Color.foreground
         onGridChanged: requestPaint()
         onInkChanged: requestPaint()
         onWidthChanged: requestPaint()
@@ -133,7 +134,7 @@ FocusScope {
         text: root.name
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         font.bold: true
@@ -144,7 +145,7 @@ FocusScope {
         text: Identicon.digits(root.key) ? "Key " + root.key.slice(0, 12) + "…" : ""
         visible: text !== ""
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

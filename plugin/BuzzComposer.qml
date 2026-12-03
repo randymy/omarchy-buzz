@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "PlainText.js" as PlainText
 
 // Composer for one destination: the room (empty rootId) or the open thread.
@@ -74,7 +75,7 @@ ColumnLayout {
       text: root.service ? root.service.deliveryLabel : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: root.service && root.service.deliveryState === "acknowledged" ? 0.6 : 1
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -103,7 +104,7 @@ ColumnLayout {
         text: (root.service ? root.service.recipientsLabel : "") + " · names are self-asserted"
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.7
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -133,7 +134,7 @@ ColumnLayout {
               width: parent.width - parent.leftPadding - (pickerPresence.visible ? pickerPresence.width + parent.spacing : 0)
               text: parent.parent.text
               textFormat: Text.PlainText
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
               elide: Text.ElideRight
@@ -156,7 +157,7 @@ ColumnLayout {
         text: "Mentioned " + modelData.slice(0, 12) + "…" + modelData.slice(-8) + " is not in the current member list"
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -180,7 +181,7 @@ ColumnLayout {
       Text {
         text: modelData.kind === "image" ? "🖼" : modelData.kind === "video" ? "🎞" : "📄"
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -190,7 +191,7 @@ ColumnLayout {
         text: modelData.name + " · " + root.service.formatSize(modelData.size)
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -217,14 +218,14 @@ ColumnLayout {
       objectName: root.fieldName + "AttachPath"
       Layout.fillWidth: true
       placeholderText: "Full path of a file, or Browse…"
-      placeholderTextColor: Util.alpha(Color.foreground, 0.5)
-      color: Color.foreground
+      placeholderTextColor: Util.alpha(Commons.Color.foreground, 0.5)
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       maximumLength: 4096
       background: Rectangle {
-        color: Color.popups.background
-        border.color: attachPath.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+        color: Commons.Color.popups.background
+        border.color: attachPath.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
         radius: Style.cornerRadius
       }
       onAccepted: root.attach()
@@ -265,7 +266,7 @@ ColumnLayout {
     text: attachChooser.problem
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -277,7 +278,7 @@ ColumnLayout {
     text: root.uploadNote
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -289,7 +290,7 @@ ColumnLayout {
     text: root.service ? "Notifies: " + root.service.outgoingMentionNames : ""
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -330,17 +331,17 @@ ColumnLayout {
         id: area
         objectName: root.fieldName
         placeholderText: root.usable ? root.placeholder : "Replies are not available yet"
-        placeholderTextColor: Util.alpha(Color.foreground, 0.5)
+        placeholderTextColor: Util.alpha(Commons.Color.foreground, 0.5)
         textFormat: TextEdit.PlainText
         wrapMode: TextEdit.Wrap
         text: root.stored
         readOnly: !root.service || !root.usable || root.service.recipientPickerLocked
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body
         background: Rectangle {
-          color: Color.popups.background
-          border.color: area.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+          color: Commons.Color.popups.background
+          border.color: area.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
           radius: Style.cornerRadius
         }
         onTextChanged: {
@@ -417,7 +418,7 @@ ColumnLayout {
     visible: !!root.service && root.service.utf8Size(area.text) > 3600
     text: root.service ? root.service.utf8Size(area.text) + " of 4096 bytes" : ""
     textFormat: Text.PlainText
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
