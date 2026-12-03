@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "AnsiArt.js" as AnsiArt
 import "PlainText.js" as PlainText
 
@@ -21,7 +22,7 @@ FocusScope {
       text: keyRow.service ? "Public key " + keyRow.service.shortPublicKey : ""
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       Controls.ToolTip.visible: keyHover.containsMouse
@@ -56,7 +57,7 @@ FocusScope {
       text: joinBox.inviteCaption
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.6
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -93,7 +94,7 @@ FocusScope {
       text: joinBox.service ? joinBox.service.inviteLabel : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }
@@ -109,7 +110,7 @@ FocusScope {
         text: "Joining means accepting this community's terms (version " + (policyBox.policy ? policyBox.policy.version : "") + "):"
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.7
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -126,7 +127,7 @@ FocusScope {
           text: policyBox.policy ? (policyBox.policy.text || "(No text was provided.)") : ""
           textFormat: Text.PlainText
           wrapMode: Text.WordWrap
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
         }
@@ -139,7 +140,7 @@ FocusScope {
           + (policyBox.policy.ageRequired ? "Accepting also confirms you meet the community's minimum age." : "")
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.7
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -168,7 +169,7 @@ FocusScope {
           text: "Open rooms"
           textFormat: Text.PlainText
           elide: Text.ElideRight
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -190,7 +191,7 @@ FocusScope {
         text: "Anyone in this community can join an open room; no approval is needed."
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -208,7 +209,7 @@ FocusScope {
             text: "# " + modelData.name
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             Controls.ToolTip.visible: openRoomHover.containsMouse && modelData.description !== ""
@@ -234,7 +235,7 @@ FocusScope {
         text: joinBox.service ? joinBox.service.openRoomsLabel : ""
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.7
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -247,7 +248,7 @@ FocusScope {
       text: joinBox.service ? joinBox.service.roomActionLabel : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }
@@ -258,7 +259,7 @@ FocusScope {
     Layout.topMargin: Style.space(6)
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.6
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -280,7 +281,7 @@ FocusScope {
       text: linkRow.caption
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.6
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -294,7 +295,7 @@ FocusScope {
         text: linkRow.link
         textFormat: Text.PlainText
         elide: Text.ElideMiddle
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
         Controls.ToolTip.visible: linkHover.containsMouse
@@ -315,7 +316,7 @@ FocusScope {
     Layout.fillWidth: true
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -344,7 +345,7 @@ FocusScope {
       text: joinForm.label
       textFormat: Text.PlainText
       elide: Text.ElideRight
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.6
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -381,7 +382,7 @@ FocusScope {
         : joinForm.service.communityRequestKind === "join" ? joinForm.service.communityLabel : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }
@@ -402,7 +403,7 @@ FocusScope {
       text: createSteps.service ? createSteps.service.createCommunityDescription : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.7
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -436,7 +437,7 @@ FocusScope {
       text: "Joining means accepting this community's terms (version " + (terms.policy ? terms.policy.version : "") + "):"
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.7
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -453,7 +454,7 @@ FocusScope {
         text: terms.policy ? (terms.policy.text || "(No text was provided.)") : ""
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
@@ -464,7 +465,7 @@ FocusScope {
       text: "Accepting also confirms you meet the community's minimum age."
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.7
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -485,7 +486,7 @@ FocusScope {
       text: terms.service ? terms.service.inviteLabel : ""
       textFormat: Text.PlainText
       wrapMode: Text.WordWrap
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
     }
@@ -540,7 +541,7 @@ FocusScope {
     : service.connection === "unconfigured" ? "unset" : "offline"
   readonly property string accountStateLabel: ({sample: "Sample data", online: "Online", connecting: "Connecting",
     reconnecting: "Reconnecting…", unset: "Not set up", offline: "Offline"})[accountState]
-  readonly property color accountStateColor: ({online: "#3fb950", connecting: "#d29922", reconnecting: "#d29922", offline: Color.urgent})[accountState] || Color.muted
+  readonly property color accountStateColor: ({online: "#3fb950", connecting: "#d29922", reconnecting: "#d29922", offline: Commons.Color.urgent})[accountState] || Commons.Color.muted
   readonly property bool myKeyKnown: !!service && /^[a-f0-9]{64}$/.test(service.identity)
   // My roster name when a verified roster lists me; otherwise my key's short
   // form, as message authors without a profile name are shown ("Me" only in
@@ -1119,8 +1120,8 @@ FocusScope {
 
   Rectangle {
     anchors.fill: parent
-    color: Color.popups.background
-    border.color: Color.popups.border
+    color: Commons.Color.popups.background
+    border.color: Commons.Color.popups.border
     border.width: Math.max(1, Style.space(1))
     radius: Style.cornerRadius
   }
@@ -1143,7 +1144,7 @@ FocusScope {
         visible: !root.subViewOpen
         text: "Buzz"
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body * 1.3
         font.bold: true
@@ -1165,7 +1166,7 @@ FocusScope {
         visible: root.subViewOpen
         text: "·"
         textFormat: Text.PlainText
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.body * 1.15
@@ -1179,7 +1180,7 @@ FocusScope {
         text: root.subViewOpen ? root.subViewTitle : ""
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: root.subViewOpen ? 1 : 0.8
         font.family: Style.font.family
         font.pixelSize: Style.font.body * 1.15
@@ -1192,7 +1193,7 @@ FocusScope {
           : (root.service.sendSupported || root.service.connection !== "authenticated" ? "" : "Read-only · ") + root.service.statusLabel
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: 0.6
         font.family: Style.font.family
         font.pixelSize: Style.font.caption
@@ -1218,7 +1219,7 @@ FocusScope {
       visible: !!root.service && root.service.sampleMode
       Layout.fillWidth: true
       implicitHeight: previewLabel.implicitHeight + Style.space(16)
-      color: Util.alpha(Color.accent, 0.1)
+      color: Util.alpha(Commons.Color.accent, 0.1)
       radius: Style.cornerRadius
       Text {
         id: previewLabel
@@ -1227,7 +1228,7 @@ FocusScope {
         text: "TEST FIXTURE · Sample data only\nNo relay connected. Messages below are examples."
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         font.family: Style.font.family
         font.pixelSize: Style.font.body
       }
@@ -1249,7 +1250,7 @@ FocusScope {
           text: root.service ? (root.service.relay ? root.service.relay.replace(/^wss?:\/\//, "").replace(/\/$/, "") : root.service.viewModel.community) : ""
           textFormat: Text.PlainText
           elide: Text.ElideMiddle
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -1267,7 +1268,7 @@ FocusScope {
           text: root.service ? root.service.catalogLabel : "Service unavailable"
           textFormat: Text.PlainText
           elide: Text.ElideRight
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -1286,7 +1287,7 @@ FocusScope {
               text: "Rooms"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1334,7 +1335,7 @@ FocusScope {
               text: "Direct messages"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1366,7 +1367,7 @@ FocusScope {
                 text: root.service && root.service.dmSelection.length ? root.service.dmSelection.length + " of 8 chosen" : "Choose up to 8 people"
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                color: Color.foreground
+                color: Commons.Color.foreground
                 opacity: 0.6
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -1446,7 +1447,7 @@ FocusScope {
                   text: root.newDmNote
                   textFormat: Text.PlainText
                   elide: Text.ElideRight
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   opacity: 0.6
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
@@ -1477,7 +1478,7 @@ FocusScope {
               text: root.service ? root.service.dmOpenLabel : ""
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.7
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1544,7 +1545,7 @@ FocusScope {
               text: root.service ? root.service.catalogMoreLabel : ""
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.7
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1556,7 +1557,7 @@ FocusScope {
               text: "Agents"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1610,7 +1611,7 @@ FocusScope {
               text: "In other communities"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.45
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1654,7 +1655,7 @@ FocusScope {
               text: "Agent manager unavailable"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -1676,7 +1677,7 @@ FocusScope {
             text: "Agents here · activity unknown"
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -1689,7 +1690,7 @@ FocusScope {
               text: modelData.name || modelData.key.slice(0, 12) + "…"
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -1704,9 +1705,9 @@ FocusScope {
           Layout.fillWidth: true
           implicitHeight: accountRow.implicitHeight + Style.space(8)
           radius: Style.cornerRadius
-          color: accountArea.pressed ? Util.alpha(Color.foreground, 0.14)
-            : activeFocus || accountArea.containsMouse || root.accountMenuOpen ? Util.alpha(Color.foreground, 0.08) : "transparent"
-          border.color: activeFocus ? Util.alpha(Color.accent, 0.8) : "transparent"
+          color: accountArea.pressed ? Util.alpha(Commons.Color.foreground, 0.14)
+            : activeFocus || accountArea.containsMouse || root.accountMenuOpen ? Util.alpha(Commons.Color.foreground, 0.08) : "transparent"
+          border.color: activeFocus ? Util.alpha(Commons.Color.accent, 0.8) : "transparent"
           border.width: Math.max(1, Style.space(1))
           activeFocusOnTab: true
           readonly property string stateName: root.accountState
@@ -1749,7 +1750,7 @@ FocusScope {
               text: root.accountName
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -1761,7 +1762,7 @@ FocusScope {
               text: root.myStatusEmoji
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -1795,7 +1796,7 @@ FocusScope {
         visible: root.showRooms
         Layout.fillHeight: true
         implicitWidth: 1
-        color: Util.alpha(Color.foreground, 0.14)
+        color: Util.alpha(Commons.Color.foreground, 0.14)
       }
 
       AgentEditor {
@@ -1928,7 +1929,7 @@ FocusScope {
                         text: communityRow.modelData.name + (communityRow.modelData.active ? " · current" : "")
                         textFormat: Text.PlainText
                         elide: Text.ElideRight
-                        color: Color.foreground
+                        color: Commons.Color.foreground
                         font.family: Style.font.family
                         font.pixelSize: Style.font.caption
                         font.bold: communityRow.modelData.active
@@ -1940,7 +1941,7 @@ FocusScope {
                           ? " · calls itself " + communityRow.modelData.hint : "")
                         textFormat: Text.PlainText
                         elide: Text.ElideMiddle
-                        color: Color.foreground
+                        color: Commons.Color.foreground
                         opacity: 0.6
                         font.family: Style.font.family
                         font.pixelSize: Style.font.caption
@@ -2141,7 +2142,7 @@ FocusScope {
                   Layout.fillWidth: true
                   text: "Message for newcomers"
                   textFormat: Text.PlainText
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   opacity: 0.6
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
@@ -2152,7 +2153,7 @@ FocusScope {
                   text: root.service ? root.service.inviteBlurb : ""
                   textFormat: Text.PlainText
                   wrapMode: Text.Wrap
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -2519,7 +2520,7 @@ FocusScope {
           text: root.changeLine(["create"])
           textFormat: Text.PlainText
           wrapMode: Text.WordWrap
-          color: Color.foreground
+          color: Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
         }
@@ -2550,7 +2551,7 @@ FocusScope {
               text: root.service ? root.service.roomTitle(root.service.selectedRoom) : ""
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body * 1.15
               font.bold: true
@@ -2664,7 +2665,7 @@ FocusScope {
                   text: root.memberLabel(modelData)
                   textFormat: Text.PlainText
                   elide: Text.ElideRight
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                 }
@@ -2732,7 +2733,7 @@ FocusScope {
                     text: modelData.name + " · " + modelData.key.slice(0, 8)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: Color.foreground
+                    color: Commons.Color.foreground
                     font.family: Style.font.family
                     font.pixelSize: Style.font.caption
                   }
@@ -2758,7 +2759,7 @@ FocusScope {
               text: root.changeLine(["details", "topic", "add_member", "remove_member"])
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
             }
@@ -2794,7 +2795,7 @@ FocusScope {
               text: root.arrivalText
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body
             }
@@ -2821,7 +2822,7 @@ FocusScope {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             Layout.maximumWidth: Style.space(260)
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body * 1.15
             font.bold: true
@@ -2833,7 +2834,7 @@ FocusScope {
             text: root.service ? (root.service.sampleMode && root.service.selectedRoom ? root.service.selectedRoom.description : root.service.historyLabel) : ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -2894,7 +2895,7 @@ FocusScope {
           text: root.service ? root.service.roomActionLabel : ""
           textFormat: Text.PlainText
           wrapMode: Text.WordWrap
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.7
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -2931,7 +2932,7 @@ FocusScope {
             text: root.service ? root.service.setupInstructions : "Enable the plugin and reopen this panel."
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.body
@@ -2978,7 +2979,7 @@ FocusScope {
               text: "I already have a Buzz identity: enroll it in a terminal with hidden input, then Retry. Never paste a key into this panel.\nomarchy-buzz setup identity enroll"
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.7
               font.family: Style.font.family
               font.pixelSize: Style.font.body
@@ -2998,7 +2999,7 @@ FocusScope {
               text: "A new identity belongs to no community yet. To take part, you will need an invitation to a community or an open room to join."
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.7
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -3011,7 +3012,7 @@ FocusScope {
             text: root.service ? root.service.setupCategoryLabel : ""
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body
           }
@@ -3043,7 +3044,7 @@ FocusScope {
             text: "New identity created on this device. It belongs to no community yet: ask for an invitation, or join an open room, to start chatting."
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -3070,7 +3071,7 @@ FocusScope {
               text: "Welcome to " + root.welcomeName
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body * 1.4
               font.bold: true
@@ -3083,7 +3084,7 @@ FocusScope {
               text: root.communityHost
               textFormat: Text.PlainText
               elide: Text.ElideMiddle
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -3094,7 +3095,7 @@ FocusScope {
               text: "Pick a room to get started."
               textFormat: Text.PlainText
               wrapMode: Text.WordWrap
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body
             }
@@ -3109,7 +3110,7 @@ FocusScope {
               Layout.fillWidth: true
               Layout.topMargin: Style.space(4)
               implicitHeight: Math.max(1, Style.space(1))
-              color: Util.alpha(Color.foreground, 0.14)
+              color: Util.alpha(Commons.Color.foreground, 0.14)
             }
             JoinCommunity {
               objectName: "buzzWelcomeInvite"
@@ -3185,7 +3186,7 @@ FocusScope {
             && root.service.historyState === "snapshot" && messageModel.count === 0
           text: "No messages in this recent snapshot."
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -3205,7 +3206,7 @@ FocusScope {
           text: "Messaging is not connected. This preview cannot send messages or start agents."
           textFormat: Text.PlainText
           wrapMode: Text.WordWrap
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.7
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -3216,7 +3217,7 @@ FocusScope {
         visible: root.threadOpen && root.showTimeline
         Layout.fillHeight: true
         implicitWidth: 1
-        color: Util.alpha(Color.foreground, 0.14)
+        color: Util.alpha(Commons.Color.foreground, 0.14)
       }
 
       ColumnLayout {
@@ -3242,7 +3243,7 @@ FocusScope {
           Text {
             text: "Thread"
             textFormat: Text.PlainText
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body * 1.15
             font.bold: true
@@ -3252,7 +3253,7 @@ FocusScope {
             text: root.service && root.service.selectedRoom ? root.service.roomTitle(root.service.selectedRoom) : ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -3306,7 +3307,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.service ? root.service.threadCountLabel : ""
                 textFormat: Text.PlainText
-                color: Color.foreground
+                color: Commons.Color.foreground
                 opacity: 0.7
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
@@ -3317,7 +3318,7 @@ FocusScope {
                 anchors.leftMargin: Style.space(8)
                 anchors.right: parent.right
                 height: 1
-                color: Util.alpha(Color.foreground, 0.14)
+                color: Util.alpha(Commons.Color.foreground, 0.14)
               }
             }
             Repeater {
@@ -3375,8 +3376,8 @@ FocusScope {
       height: accountMenuColumn.implicitHeight + Style.space(16)
       x: Math.max(Style.space(8), Math.min(accountMenu.anchorX, root.width - width - Style.space(8)))
       y: Math.max(Style.space(8), accountMenu.anchorY - height - Style.space(4))
-      color: Color.popups.background
-      border.color: Color.popups.border
+      color: Commons.Color.popups.background
+      border.color: Commons.Color.popups.border
       border.width: Math.max(1, Style.space(1))
       radius: Style.cornerRadius
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
@@ -3407,7 +3408,7 @@ FocusScope {
               text: root.accountName
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: Color.foreground
+              color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body
               font.bold: true
@@ -3426,14 +3427,14 @@ FocusScope {
                 anchors.centerIn: parent
                 text: root.accountStateLabel
                 textFormat: Text.PlainText
-                color: Color.foreground
+                color: Commons.Color.foreground
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
               }
             }
           }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Util.alpha(Color.foreground, 0.14) }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Util.alpha(Commons.Color.foreground, 0.14) }
         // Communities, like Desktop's account menu: the current one, the others
         // to switch to, then Join an existing community and Create a new one.
         ColumnLayout {
@@ -3444,7 +3445,7 @@ FocusScope {
             Layout.fillWidth: true
             text: "Communities"
             textFormat: Text.PlainText
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -3466,7 +3467,7 @@ FocusScope {
               Text {
                 text: "⬢"
                 textFormat: Text.PlainText
-                color: Color.accent
+                color: Commons.Color.accent
                 font.family: Style.font.family
                 font.pixelSize: Style.font.caption
               }
@@ -3479,7 +3480,7 @@ FocusScope {
                   text: root.service && root.service.activeCommunity ? "✓ " + root.service.activeCommunity.name : "Community"
                   textFormat: Text.PlainText
                   elide: Text.ElideRight
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
                   font.bold: !!root.service && !!root.service.activeCommunity
@@ -3491,7 +3492,7 @@ FocusScope {
                     : root.communityHost !== "" ? root.communityHost : root.service && root.service.sampleMode ? root.service.viewModel.community : "No relay"
                   textFormat: Text.PlainText
                   elide: Text.ElideMiddle
-                  color: Color.foreground
+                  color: Commons.Color.foreground
                   opacity: 0.6
                   font.family: Style.font.family
                   font.pixelSize: Style.font.caption
@@ -3525,7 +3526,7 @@ FocusScope {
             text: root.service && root.service.communityRequestKind === "switch" ? root.service.communityLabel : ""
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
           }
@@ -3552,7 +3553,7 @@ FocusScope {
             onClicked: root.openCommunityView("create")
           }
         }
-        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Util.alpha(Color.foreground, 0.14) }
+        Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Util.alpha(Commons.Color.foreground, 0.14) }
         Ui.Button {
           objectName: "buzzAccountFeedback"
           Layout.fillWidth: true
@@ -3587,7 +3588,7 @@ FocusScope {
             text: "Set yourself as…"
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.6
             font.family: Style.font.family
             font.pixelSize: Style.font.caption

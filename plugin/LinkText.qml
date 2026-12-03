@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import qs.Commons
+import qs.Commons as Commons
 import "Links.js" as Links
 import "PlainText.js" as PlainText
 
@@ -21,7 +22,7 @@ TextEdit {
   property string source: ""
   // Off for sample data and for a helper that cannot open links: plain text only.
   property bool linkify: true
-  property color linkColor: Color.accent
+  property color linkColor: Commons.Color.accent
   readonly property var rendered: linkify ? Links.render(source, linkColor.toString()) : ({html: "", urls: []})
   readonly property var urls: rendered.urls
   readonly property bool hasLinks: urls.length > 0

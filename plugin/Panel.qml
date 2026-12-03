@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import qs.Commons
+import qs.Commons as Commons
 
 Item {
   id: root
@@ -76,7 +77,7 @@ Item {
     implicitWidth: Style.space(900)
     implicitHeight: Style.space(680)
     minimumSize: Qt.size(Style.space(720), Style.space(500))
-    color: Color.popups.background
+    color: Commons.Color.popups.background
     // Native window close must update the host's lazy panel lifecycle.
     // Hiding while switching presentation or closing from the host is ignored.
     onVisibleChanged: {

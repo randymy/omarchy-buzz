@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls as Controls
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "Identicon.js" as Identicon
 import "AnsiArt.js" as AnsiArt
 
@@ -209,7 +210,7 @@ ColumnLayout {
     Layout.fillWidth: true
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.6
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -230,7 +231,7 @@ ColumnLayout {
       textFormat: Text.PlainText
       elide: Text.ElideRight
       Layout.maximumWidth: Style.space(260)
-      color: Color.foreground
+      color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body * 1.15
       font.bold: true
@@ -384,7 +385,7 @@ ColumnLayout {
               text: parent.text
               textFormat: Text.PlainText
               leftPadding: parent.indicator ? parent.indicator.width + Style.space(6) : 0
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: parent.enabled ? 1 : 0.5
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
@@ -445,13 +446,13 @@ ColumnLayout {
             wrapMode: TextEdit.Wrap
             text: root.draftInstructions
             placeholderText: "What this agent does and how it answers"
-            placeholderTextColor: Util.alpha(Color.foreground, 0.5)
-            color: Color.foreground
+            placeholderTextColor: Util.alpha(Commons.Color.foreground, 0.5)
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body
             background: Rectangle {
-              color: Color.popups.background
-              border.color: instructions.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+              color: Commons.Color.popups.background
+              border.color: instructions.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
               radius: Style.cornerRadius
             }
             onTextChanged: if (text !== root.draftInstructions) root.draftInstructions = text
@@ -470,13 +471,13 @@ ColumnLayout {
             wrapMode: TextEdit.NoWrap
             text: root.draftArt
             placeholderText: "6 × 12"
-            placeholderTextColor: Util.alpha(Color.foreground, 0.5)
-            color: Color.foreground
+            placeholderTextColor: Util.alpha(Commons.Color.foreground, 0.5)
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             background: Rectangle {
-              color: Color.popups.background
-              border.color: artField.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+              color: Commons.Color.popups.background
+              border.color: artField.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
               radius: Style.cornerRadius
             }
             // Input is held to 6 lines of 12 columns without control characters.
@@ -655,7 +656,7 @@ ColumnLayout {
               text: parent.text
               textFormat: Text.PlainText
               leftPadding: parent.indicator ? parent.indicator.width + Style.space(6) : 0
-              color: Color.foreground
+              color: Commons.Color.foreground
               opacity: parent.enabled ? 1 : 0.5
               font.family: Style.font.family
               font.pixelSize: Style.font.caption

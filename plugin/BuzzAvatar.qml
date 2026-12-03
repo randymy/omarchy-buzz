@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import qs.Commons
+import qs.Commons as Commons
 import "Identicon.js" as Identicon
 import "AnsiArt.js" as AnsiArt
 import "PlainText.js" as PlainText
@@ -35,7 +36,7 @@ Text {
   // (Render only: the stored form is unchanged, so saved files stay valid.)
   readonly property string shownArt: colored ? "" : Identicon.normalizeArt(art).replace(/^(?:[^\S\n]*\n)+/, "")
   readonly property bool usesArt: shownArt !== "" || usesColor
-  readonly property string tintColor: AvatarLibrary.readable(tint, Color.popups.background.toString())
+  readonly property string tintColor: AvatarLibrary.readable(tint, Commons.Color.popups.background.toString())
   readonly property string keyColor: Identicon.color(key)
   // Three lines of five full blocks: the same advance and height as any identicon.
   readonly property string footprint: "█████\n█████\n█████"
@@ -43,7 +44,7 @@ Text {
   text: usesColor ? footprint : usesArt ? shownArt : Identicon.glyph(key)
   textFormat: Text.PlainText
   wrapMode: Text.NoWrap
-  color: usesColor ? "transparent" : usesArt ? (tintColor !== "" ? tintColor : Color.foreground) : keyColor === "" ? Color.foreground : keyColor
+  color: usesColor ? "transparent" : usesArt ? (tintColor !== "" ? tintColor : Commons.Color.foreground) : keyColor === "" ? Commons.Color.foreground : keyColor
   font.family: Style.font.family
   font.pixelSize: pixelSize
   lineHeightMode: Text.FixedHeight
@@ -57,7 +58,7 @@ Text {
     anchors.fill: parent
     visible: root.usesColor
     readonly property var grid: root.usesColor ? root.thumbnail : null
-    readonly property color ink: Color.foreground
+    readonly property color ink: Commons.Color.foreground
     onGridChanged: requestPaint()
     onInkChanged: requestPaint()
     onWidthChanged: requestPaint()

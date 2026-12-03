@@ -3,6 +3,7 @@ import QtQuick.Controls as Controls
 import QtQuick.Layouts
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 import "AnsiArt.js" as AnsiArt
 import "AvatarLibrary.js" as AvatarLibrary
 import "PlainText.js" as PlainText
@@ -104,7 +105,7 @@ FocusScope {
           Layout.alignment: Qt.AlignHCenter
           text: modelData.label
           textFormat: Text.PlainText
-          color: Color.foreground
+          color: Commons.Color.foreground
           opacity: 0.6
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
@@ -123,7 +124,7 @@ FocusScope {
     Text {
       text: swatches.active ? "Color" : "Color (colored art keeps its own colors)"
       textFormat: Text.PlainText
-      color: Color.foreground
+      color: Commons.Color.foreground
       opacity: 0.7
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
@@ -139,7 +140,7 @@ FocusScope {
           objectName: swatches.objectPrefix + "Swatch"
           readonly property string hex: modelData.hex
           readonly property bool selected: root.tint === hex
-          readonly property color fill: hex === "" ? Color.foreground : AvatarLibrary.readable(hex, Color.popups.background.toString())
+          readonly property color fill: hex === "" ? Commons.Color.foreground : AvatarLibrary.readable(hex, Commons.Color.popups.background.toString())
           width: Style.font.body * 1.5
           height: width
           activeFocusOnTab: swatches.active
@@ -154,7 +155,7 @@ FocusScope {
             radius: width / 2
             color: "transparent"
             border.width: swatch.selected ? 2 : swatch.activeFocus ? 1 : 0
-            border.color: swatch.selected ? Color.foreground : Color.popups.border
+            border.color: swatch.selected ? Commons.Color.foreground : Commons.Color.popups.border
           }
           Rectangle {
             anchors.centerIn: parent
@@ -163,13 +164,13 @@ FocusScope {
             radius: width / 2
             color: swatch.fill
             border.width: 1
-            border.color: Util.alpha(Color.foreground, 0.25)
+            border.color: Util.alpha(Commons.Color.foreground, 0.25)
             Text {
               anchors.centerIn: parent
               visible: swatch.hex === ""
               text: "A"
               textFormat: Text.PlainText
-              color: Color.popups.background
+              color: Commons.Color.popups.background
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
               font.bold: true
@@ -193,7 +194,7 @@ FocusScope {
     Layout.fillWidth: true
     textFormat: Text.PlainText
     wrapMode: Text.WordWrap
-    color: Color.foreground
+    color: Commons.Color.foreground
     opacity: 0.7
     font.family: Style.font.family
     font.pixelSize: Style.font.caption
@@ -268,7 +269,7 @@ FocusScope {
             text: root.counter
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             font.bold: true
@@ -279,7 +280,7 @@ FocusScope {
             text: root.entry ? root.entry.name : ""
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            color: Color.foreground
+            color: Commons.Color.foreground
             opacity: 0.7
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
@@ -359,14 +360,14 @@ FocusScope {
           wrapMode: TextEdit.NoWrap
           text: root.customText
           placeholderText: "Paste art here"
-          placeholderTextColor: Util.alpha(Color.foreground, 0.5)
-          color: Color.foreground
+          placeholderTextColor: Util.alpha(Commons.Color.foreground, 0.5)
+          color: Commons.Color.foreground
           selectByMouse: true
           font.family: Style.font.family
           font.pixelSize: Style.font.caption
           background: Rectangle {
-            color: Color.popups.background
-            border.color: customField.activeFocus ? Color.popups.border : Util.alpha(Color.foreground, 0.25)
+            color: Commons.Color.popups.background
+            border.color: customField.activeFocus ? Commons.Color.popups.border : Util.alpha(Commons.Color.foreground, 0.25)
             radius: Style.cornerRadius
           }
           onTextChanged: if (text !== root.customText) root.customText = text
@@ -381,7 +382,7 @@ FocusScope {
         visible: text !== ""
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Color.foreground
+        color: Commons.Color.foreground
         opacity: root.custom.ok ? 0.7 : 1
         font.family: Style.font.family
         font.pixelSize: Style.font.caption

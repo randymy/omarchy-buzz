@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Ui as Ui
 import qs.Commons
+import qs.Commons as Commons
 
 Ui.BarWidget {
   id: root
@@ -25,7 +26,7 @@ Ui.BarWidget {
     text: root.vertical ? "B\n" + (root.buzzService ? root.buzzService.observedActivityCount > 0 ? root.buzzService.observedActivityLabel : root.buzzService.barSymbol : "!") : "Buzz · " + (root.buzzService ? root.buzzService.observedActivityCount > 0 ? root.buzzService.observedActivityLabel + " observed" : root.buzzService.barLabel : "Error")
     textFormat: Text.PlainText
     horizontalAlignment: Text.AlignHCenter
-    color: root.bar ? root.bar.barForeground : Color.foreground
+    color: root.bar ? root.bar.barForeground : Commons.Color.foreground
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     opacity: pointer.containsMouse || root.activeFocus ? 1 : 0.8
