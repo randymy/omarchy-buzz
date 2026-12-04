@@ -3,14 +3,12 @@
 
 It answers like the helper: a room whose messages mix links with hostile text,
 and `open_link` requests that are recorded and acknowledged (nothing is ever
-opened). A request in `agent` mode is refused with `link_agent_unconfigured`,
-as the helper does when Omarchy has no default agent. Every request is recorded.
+opened). Every request is recorded.
 """
 import json
 import os
 import re
 import sys
-import time
 
 INSTANCE = "links-fixture"
 IDENTITY = "5" * 64
@@ -82,14 +80,9 @@ for line in sys.stdin:
     elif kind == "open_link":
         assert sorted(request) == ["generation", "id", "instanceId", "mode", "type", "url", "version"], request
         assert UUID.fullmatch(request["id"]) and request["generation"] == 3 and request["instanceId"] == INSTANCE, request
-        assert request["mode"] in ("browser", "floating", "agent"), request
+        assert request["mode"] in ("browser", "floating"), request
         assert re.match(r"^https?://[^\s<>\"]+$", request["url"]), request
-        if request["mode"] == "agent":
-            time.sleep(0.5)  # a slow launcher: the next request is answered after this failure
-            print(json.dumps({"version": 1, "type": "error", "id": request["id"], "category": "link_agent_unconfigured",
-                              "instanceId": INSTANCE}), flush=True)
-        else:
-            emit(request_id=request["id"])
+        emit(request_id=request["id"])
     elif kind in ("subscribe", "get_snapshot", "retry_connection", "fetch_recipients"):
         emit(request_id=request["id"])
     else:

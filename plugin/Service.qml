@@ -101,18 +101,16 @@ Item {
   readonly property int linkPendingMillis: 10000
   readonly property int linkPendingCount: Object.keys(linkPending).length
   readonly property var linkMessages: ({
-    link_agent_unconfigured: "No default agent is set in Omarchy, so there is nobody to ask. Choose one first (omarchy default agent).",
     link_launcher_missing: "Omarchy's launcher for this was not found.",
     link_launch_failed: "The launcher reported an error, so the link may not have opened.",
     link_invalid: "The helper did not accept this link, so nothing was opened.",
     link_scope_changed: "The community changed while this was pending. Try again.",
     request_busy: "Too many links are opening. Try again in a moment."
   })
-  // mode: "browser" (Omarchy's default browser), "floating" (an app window)
-  // or "agent" (the default agent, with the link in a fixed question).
+  // mode: "browser" (Omarchy's default browser) or "floating" (an app window).
   function openLink(rowId, url, mode) {
     if (!linksSupported || sampleMode || !bridge.running || instanceId === "" || sessionFailed
-        || ["browser", "floating", "agent"].indexOf(mode) === -1 || !Links.acceptable(url)) return false
+        || ["browser", "floating"].indexOf(mode) === -1 || !Links.acceptable(url)) return false
     pruneLinks()
     if (typeof rowId !== "string" || linkPendingCount >= linkPendingLimit) {
       if (typeof rowId === "string") setLinkNote(rowId, linkMessages.request_busy)
@@ -3062,7 +3060,7 @@ Item {
         "invite_forbidden", "attachment_unknown", "attachment_forbidden", "attachment_mismatch", "attachment_too_large", "attachment_invalid",
         "attachment_type_refused", "attachment_storage_unavailable", "status_invalid", "status_rate_limited", "status_rejected",
         "join_invalid", "join_rate_limited", "join_busy", "join_last", "join_full", "community_unknown", "name_invalid", "leave_owner",
-        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed", "link_agent_unconfigured"].indexOf(frame.category) !== -1) {
+        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed"].indexOf(frame.category) !== -1) {
       if (instanceId === "" || frame.instanceId !== instanceId) return false
       if (!boundedString(frame.id, 128) || !/^ui-[0-9]+$/.test(frame.id) && !uuidValue(frame.id)) { fail("invalid_response"); return false }
       // Said plainly; the URL is never part of the answer.

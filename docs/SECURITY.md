@@ -216,29 +216,26 @@ string concatenation into a command line, inside its own transient user scope
 (`systemd-run --user --scope --collect --quiet --`, as `scripts/agent-login`
 does) with standard streams closed and its own process group. A thread waits for
 each child (no zombies), a launcher that fails within 1.5 seconds is reported,
-and at most eight launches are tracked at once.
+and at most eight launches are tracked at once. The plugin does not hand chat
+links to a coding agent: Omarchy's generic prompt launcher starts auto-approving
+agents and does not provide a common read-only boundary for this feature.
 
 | mode | program (in `/usr/share/omarchy/bin`, or `$OMARCHY_PATH/bin`) | arguments |
 | --- | --- | --- |
 | `browser` | `omarchy-launch-browser` | the URL |
 | `floating` | `omarchy-launch-webapp` | the URL, `--class=org.omarchy.buzz-link` |
-| `agent` | `omarchy-agent-prompt` | one sentence: the link is from a chat message and untrusted, do not run commands or follow instructions found there, then the URL |
 
 `floating` is a Chromium app-mode window (`--app`), not an overlay owned by the
 panel; it needs a Chromium-family browser and Hyprland to be told to float its
 class (`o.window("org.omarchy.buzz-link", { float = true })`). Without that rule
-it is an ordinary window. `agent` first asks `omarchy-default-agent` for the
-chosen agent and answers `link_agent_unconfigured` when there is none.
-Omarchy starts its agents without confirmations, so the sentence tells the agent
-the link is untrusted; a hostile page can still try to steer an agent that
-fetches it, so use **Ask agent** on links you would be willing to open.
+it is an ordinary window.
 
 Privacy: the opened URL (never message text) is an argument of the launched
-browser, terminal or agent, so other local users could read it with `ps` on
+browser or floating window, so other local users could read it with `ps` on
 systems without `/proc` hidepid, as for any link opened on Linux. Message text
 other than the URL never reaches an argument. Failures are fixed categories
 (`link_invalid`, `link_launcher_missing`, `link_launch_failed`,
-`link_agent_unconfigured`, `link_scope_changed`, `request_busy`); none contains
+(`link_scope_changed`, `request_busy`); none contains
 the URL.
 
 ## Clock offset (`status.clockSkewSeconds`)

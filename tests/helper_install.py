@@ -102,7 +102,7 @@ class HelperInstall(PackageFixture):
         paths = self.paths()
         installer.install(self.home, self.archive, self.sidecar)
         record = json.loads((self.home / installer.RECORD).read_text())
-        self.assertEqual(set(record), set(installer.REVIEWED))
+        self.assertEqual(set(record), set(installer.FILES))
         # The checkout's script moves on after this install: the installed
         # copy no longer matches it but is the one this installer recorded.
         older = b"#!/usr/bin/python3\n# an earlier release of this script\n"
@@ -126,6 +126,7 @@ class HelperInstall(PackageFixture):
         with self.assertRaisesRegex(ValueError, "modified or unrecognized"):
             installer.install(self.home, self.archive, self.sidecar)
         paths["scripts/room-agent"].write_bytes((ROOT / "scripts/room-agent").read_bytes())
+        installer.write_record(self.home, {name: path.read_bytes() for name, path in paths.items()})
         installer.uninstall(self.home)
         self.assertFalse((self.home / installer.RECORD).exists())
 
@@ -183,6 +184,21 @@ class HelperInstall(PackageFixture):
         self.assertEqual(self.calls, [])
         self.assertFalse((self.home / ".local").exists())
         self.assertFalse((self.home / ".config").exists())
+
+    def test_dry_run_never_executes_existing_helper(self):
+        installer.install(self.home, self.archive, self.sidecar)
+        self.version_run.reset_mock()
+        installer.install(self.home, self.archive, self.sidecar, dry_run=True)
+        self.version_run.assert_not_called()
+
+    def test_modified_existing_helper_is_refused_without_execution(self):
+        installer.install(self.home, self.archive, self.sidecar)
+        paths = self.paths()
+        paths["bin/omarchy-buzz"].write_bytes(paths["bin/omarchy-buzz"].read_bytes() + b"edited")
+        self.version_run.reset_mock()
+        with self.assertRaisesRegex(ValueError, "modified or unrecognized helper"):
+            installer.install(self.home, self.archive, self.sidecar, dry_run=True)
+        self.version_run.assert_not_called()
 
     def test_target_probe_mismatched_metadata_rejected(self):
         self.version_run.return_value = subprocess.CompletedProcess(

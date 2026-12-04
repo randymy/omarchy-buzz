@@ -1553,7 +1553,7 @@ mod tests {
             (r.url.as_deref(), r.mode.as_deref(), r.generation),
             (Some("https://omarchy.org/"), Some("browser"), Some(3))
         );
-        for mode in ["browser", "floating", "agent"] {
+        for mode in ["browser", "floating"] {
             let mut v = ok.clone();
             v["mode"] = mode.into();
             assert!(request(v.to_string().as_bytes()).is_ok(), "{mode}");

@@ -3,8 +3,8 @@
 // out, the text of a link is the URL as typed, and hostile text (markup, a
 // javascript: anchor, entities, a right-to-left override) renders as literal
 // text. A click asks the helper for `browser`, a shift-click for `floating`; a
-// right-click on a link shows the link menu (Open, Open floating, Copy link,
-// Ask agent about this), a right-click elsewhere the message's own actions.
+// right-click on a link shows the link menu (Open, Open floating, Copy link),
+// a right-click elsewhere the message's own actions.
 // The tooltip shows the host the link really goes to.
 import QtQuick
 import QtTest
@@ -198,9 +198,9 @@ https://ascii.example/ok", "Tooltip wrong: " + i.tipSource)
       check(message(test.mixed).linkMenu === 0 && inside(test.mixed, "buzzLinkMenu").length === 1, "Link menu not shown")
       check(inside(test.mixed, "buzzMessageActions").length === 0, "Message actions shown for a link")
       check(one(test.mixed, "buzzLinkMenuTarget").text === "Opens example.com\nhttps://example.com/docs", "Menu target wrong: " + one(test.mixed, "buzzLinkMenuTarget").text)
-      same(["buzzLinkOpen", "buzzLinkOpenFloating", "buzzLinkCopy", "buzzLinkAsk"].map(function(n) { return inside(test.mixed, n).length }), [1, 1, 1, 1], "menu items")
-      same([one(test.mixed, "buzzLinkOpen").text, one(test.mixed, "buzzLinkOpenFloating").text, one(test.mixed, "buzzLinkCopy").text, one(test.mixed, "buzzLinkAsk").text],
-        ["Open", "Open floating", "Copy link", "Ask agent about this"], "menu labels")
+      same(["buzzLinkOpen", "buzzLinkOpenFloating", "buzzLinkCopy"].map(function(n) { return inside(test.mixed, n).length }), [1, 1, 1], "menu items")
+      same([one(test.mixed, "buzzLinkOpen").text, one(test.mixed, "buzzLinkOpenFloating").text, one(test.mixed, "buzzLinkCopy").text],
+        ["Open", "Open floating", "Copy link"], "menu labels")
       click(one(test.mixed, "buzzLinkOpen"))
       check(inside(test.mixed, "buzzLinkMenu").length === 0, "Menu stayed open after Open")
     }, until: function() { return test.requests().length >= 3 }},
@@ -221,17 +221,8 @@ https://ascii.example/ok", "Tooltip wrong: " + i.tipSource)
       test.rightClick(test.mixed, "https://omarchy.org")
       click(one(test.mixed, "buzzLinkMenuClose"))
       check(inside(test.mixed, "buzzLinkMenu").length === 0, "Close left the menu open")
-      test.rightClick(test.mixed, "https://omarchy.org")
-      click(one(test.mixed, "buzzLinkAsk"))
-    }, until: function() { return service.linkNoteFor(test.mixed) !== "" && test.requests().length >= 5 }},
-    {run: function() {
-      var sent = test.requests()
-      same(sent.map(function(r) { return r.mode + " " + r.url }), ["browser https://example.com/docs", "floating https://omarchy.org", "browser https://example.com/docs", "floating https://example.com/a_(b)", "agent https://omarchy.org"], "menu requests")
-      check(/No default agent/.test(one(test.mixed, "buzzLinkNote").text), "A missing default agent was not said plainly: " + service.linkNoteFor(test.mixed))
-      check(inside(test.hostile, "buzzLinkNote").length === 0 && inside(test.plain, "buzzLinkNote").length === 0, "The note appeared on another message")
     }, until: function() { return true }},
-    // 7b: two quick launches: the first (agent) fails after a delay, the second succeeds.
-    // Each answer belongs to the message it was asked from.
+    // 7b: two quick launches: each answer belongs to the message it was asked from.
     {run: function() {
       check(service.linkPendingCount === 0, "Launches still pending: " + service.linkPendingCount)
       // The pending launches are bounded: a full table refuses and says so.
@@ -241,14 +232,14 @@ https://ascii.example/ok", "Tooltip wrong: " + i.tipSource)
       check(!message(test.query).openLink("https://example.com/?a=1&b=2", "browser") && /Too many/.test(service.linkNoteFor(test.query)), "A full pending table accepted a launch")
       service.clearLinks()
       check(service.linkPendingCount === 0 && service.linkNoteFor(test.query) === "", "Clearing left launches or notes")
-      check(message(test.mixed).openLink("https://omarchy.org", "agent"), "First launch refused")
-      check(message(test.query).openLink("https://example.com/?a=1&b=2", "browser"), "Second launch refused")
+      check(message(test.mixed).openLink("https://omarchy.org", "browser"), "First launch refused")
+      check(message(test.query).openLink("https://example.com/?a=1&b=2", "floating"), "Second launch refused")
       check(service.linkPendingCount === 2, "The first launch was forgotten: " + service.linkPendingCount)
-    }, until: function() { return service.linkPendingCount === 0 && test.requests().length >= 7 }},
+    }, until: function() { return service.linkPendingCount === 0 && test.requests().length >= 6 }},
     {run: function() {
-      check(/No default agent/.test(one(test.mixed, "buzzLinkNote").text), "The first message lost its failure note: " + service.linkNoteFor(test.mixed))
+      check(inside(test.mixed, "buzzLinkNote").length === 0 && service.linkNoteFor(test.mixed) === "", "The first message shows a failure note")
       check(inside(test.query, "buzzLinkNote").length === 0 && service.linkNoteFor(test.query) === "", "The second message shows a note it should not")
-      check(JSON.stringify(test.requests().slice(5).map(function(r) { return r.mode })) === '["agent","browser"]', "Launch requests wrong")
+      check(JSON.stringify(test.requests().slice(4).map(function(r) { return r.mode })) === '["browser","floating"]', "Launch requests wrong")
     }, until: function() { return true }},
     // 8: right-click off a link: the message's own actions, as before.
     {run: function() {
@@ -264,8 +255,8 @@ https://ascii.example/ok", "Tooltip wrong: " + i.tipSource)
     }, until: function() { return true }},
     {run: function() {
       var sent = test.requests()
-      check(sent.length === 7 && sent.every(function(r) { return ["browser", "floating", "agent"].indexOf(r.mode) !== -1 && /^https:\/\//.test(r.url) && Object.keys(r).length === 7 }), "Unexpected requests: " + JSON.stringify(sent))
-      console.log("PASS: only http(s) links are links (trailing punctuation and unbalanced parentheses left out, other schemes, credentials and over-long URLs never); the text of a link is the URL as typed; markup, javascript: anchors, entities and a right-to-left override render as literal text and no tag but numbered anchors can appear; click asks for browser and shift-click for floating; right-click on a link shows Open, Open floating, Copy link and Ask agent about this, each sending the right request or copying; right-click elsewhere keeps the message actions; the tooltip shows the host (punycode for international names) and the URL; a missing default agent is said plainly")
+      check(sent.length === 6 && sent.every(function(r) { return ["browser", "floating"].indexOf(r.mode) !== -1 && /^https:\/\//.test(r.url) && Object.keys(r).length === 7 }), "Unexpected requests: " + JSON.stringify(sent))
+      console.log("PASS: only http(s) links are links (trailing punctuation and unbalanced parentheses left out, other schemes, credentials and over-long URLs never); the text of a link is the URL as typed; markup, javascript: anchors, entities and a right-to-left override render as literal text and no tag but numbered anchors can appear; click asks for browser and shift-click for floating; right-click on a link shows Open, Open floating and Copy link; right-click elsewhere keeps the message actions; the tooltip shows the host and the URL")
       Qt.quit()
     }, until: function() { return true }}
   ]

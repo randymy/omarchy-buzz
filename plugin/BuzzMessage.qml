@@ -338,16 +338,6 @@ Column {
             onClicked: root.linkAction("copy")
           }
           Ui.Button {
-            objectName: "buzzLinkAsk"
-            text: "Ask agent about this"
-            tooltipText: "Ask your default agent about this link"
-            fontSize: Style.font.caption
-            horizontalPadding: Style.space(6)
-            verticalPadding: Style.space(2)
-            focusable: true
-            onClicked: root.linkAction("agent")
-          }
-          Ui.Button {
             objectName: "buzzLinkMenuClose"
             text: "Close"
             tooltipText: "Close this menu"

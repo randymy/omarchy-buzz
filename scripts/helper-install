@@ -135,13 +135,13 @@ def read_record(home):
     if not isinstance(record, dict):
         return {}
     return {name: value for name, value in record.items()
-            if name in REVIEWED and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)}
+            if name in FILES and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)}
 
 
 def write_record(home, content):
     path = home / RECORD
     safe_directory(path.parent)
-    record = {name: digest(content[name]) for name in REVIEWED}
+    record = {name: digest(content[name]) for name in FILES}
     put(path, json.dumps(record, indent=2, sort_keys=True).encode() + b"\n", 0o600)
 
 
@@ -260,8 +260,11 @@ def probe_binary(data, expected):
 
 
 def inspect_existing(paths, create=True, record=None):
-    """An installed reviewed file must match the checkout's copy or the
-    hash this installer recorded when it last put that file."""
+    """An installed file must match the checkout or its recorded install hash.
+
+    The helper binary is never executed while inspecting an existing install.
+    Its recorded digest is the trust anchor, including for dry-run and uninstall.
+    """
     record = record or {}
     present = {}
     for name, path in paths.items():
@@ -275,6 +278,9 @@ def inspect_existing(paths, create=True, record=None):
     if not all(core) and any(present[name] for name in FILES if name not in CORE):
         raise ValueError("partial installation; review installed files manually")
     if all(core):
+        installed_binary = paths["bin/omarchy-buzz"]
+        if digest(installed_binary.read_bytes()) != record.get("bin/omarchy-buzz"):
+            raise ValueError("modified or unrecognized helper; review installed bytes manually")
         for name in REVIEWED:
             if not present[name]:
                 continue
@@ -285,15 +291,6 @@ def inspect_existing(paths, create=True, record=None):
             raise ValueError("installed binary is too large")
         if architecture(paths["bin/omarchy-buzz"].read_bytes()[:64]) != {"arm64":"aarch64", "aarch64":"aarch64", "x86_64":"x86_64"}.get(platform.machine()):
             raise ValueError("installed binary architecture mismatch")
-        result = subprocess.run([str(paths["bin/omarchy-buzz"]), "--version"],
-                                capture_output=True, timeout=10)
-        if result.returncode or result.stderr or len(result.stdout) > 4096:
-            raise ValueError("unrecognized installed helper")
-        version = json.loads(result.stdout)
-        if (not isinstance(version, dict) or version.get("protocolVersion") != 1
-                or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", str(version.get("helperVersion")))
-                or not re.fullmatch(r"[0-9a-f]{40}", str(version.get("backendRevision")))):
-            raise ValueError("unrecognized installed helper")
     return all(core)
 
 
