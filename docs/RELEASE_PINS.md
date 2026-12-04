@@ -28,6 +28,25 @@ These are observations used to propose fixed pins, not independent proof of
 build provenance. Reviewers must accept the pinned bytes and build evidence.
 Once committed, replacing a release asset or its sidecar cannot update a pin.
 
+## 0.0.31 provenance
+
+The December 4, 2026 release contains helpers built from the corrected source,
+including removal of the coding-agent link action.
+
+- Source: `75bdc220021f182240d1cc35172e6215de7b64bd`.
+- Build: [release workflow 47373106426](https://github.com/randymy/omarchy-buzz/actions/runs/47373106426).
+- Assets: [release v0.0.31](https://github.com/randymy/omarchy-buzz/releases/tag/v0.0.31), release ID `469411661`.
+- ARM64 archive asset `832948109`, 6,829,520 bytes; SHA-256
+  `3cfa91dda161bfad059259f8c2a3770dcd9d54cfb738c41cdef7c72fccd22cb0`.
+- x86-64 archive asset `832948120`, 7,020,693 bytes; SHA-256
+  `72bad79ed55da8e79fe58fa50541cbdcee1e699ab576db0eda670c7ff2fe4996`.
+
+Both archives were downloaded as data and verified with `scripts/verify-package`
+against the exact workflow artifacts and source revision. The release checksum
+manifest validated every published asset; neither downloaded binary was
+executed locally. These are observations used to propose fixed pins, not
+independent proof of build provenance.
+
 ## Subsequent releases
 
 1. Build from a fixed source commit with the existing manual release workflow;

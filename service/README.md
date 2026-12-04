@@ -92,12 +92,12 @@ private keys are stored there.
 Releases on <https://github.com/randymy/omarchy-buzz/releases> carry prebuilt
 helper packages for ARM64 (`aarch64`) and x86-64 (`x86_64`). Use a reviewed
 checkout containing the release's SHA-256 pins in `scripts/helper-install`,
-with the same helper version. The original `v0.0.30` tag predates these pins;
-use the subsequent installer-fix commit, not that tag's installer.
+with the same helper version. Release `v0.0.31` contains helpers built from the
+corrected source; the original `v0.0.30` tag predates these binaries and pins.
 
 ```bash
-python3 scripts/helper-install fetch --dry-run 0.0.30
-python3 scripts/helper-install fetch 0.0.30
+python3 scripts/helper-install fetch --dry-run 0.0.31
+python3 scripts/helper-install fetch 0.0.31
 ```
 
 `fetch` requires a source-controlled archive digest for the exact version and

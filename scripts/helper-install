@@ -58,6 +58,10 @@ DOWNLOAD_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets
 # Archive digests are reviewed source, never learned from release sidecars at
 # install time. See docs/RELEASE_PINS.md for provenance and the update process.
 RELEASE_ARCHIVE_SHA256 = {
+    "0.0.31": {
+        "aarch64": "3cfa91dda161bfad059259f8c2a3770dcd9d54cfb738c41cdef7c72fccd22cb0",
+        "x86_64": "72bad79ed55da8e79fe58fa50541cbdcee1e699ab576db0eda670c7ff2fe4996",
+    },
     "0.0.30": {
         "aarch64": "886c1a1d450f7b937081d9fa393742465f5e994cd18c99d419faa4b5685c0d7e",
         "x86_64": "5b5137fd01b7061bd16fd755ad26f20e29cf45f64ecb6aaf2a8c6af578d64c22",
