@@ -193,7 +193,7 @@ of its own or any other markup. A message without links stays `Text.PlainText`.
 anchors, entities, a right-to-left override) and checks that it is literal.
 
 Opening goes through the helper only. The request `open_link {url, mode}` (mode
-`browser`, `floating` or `agent`) carries the `generation` and `instanceId` of
+`browser` or `floating`) carries the `generation` and `instanceId` of
 the session the message was shown in; another scope is answered
 `link_scope_changed` and nothing starts. The helper validates the URL
 independently of the panel (`helper/src/links.rs`): `http` or `https`, parses,
@@ -229,6 +229,15 @@ agents and does not provide a common read-only boundary for this feature.
 panel; it needs a Chromium-family browser and Hyprland to be told to float its
 class (`o.window("org.omarchy.buzz-link", { float = true })`). Without that rule
 it is an ordinary window.
+
+## Local avatar files
+
+`AvatarFileLoader.qml` accepts only an absolute `.ans` or `.txt` path. A fixed
+Python reader opens that path once, confirms the opened object is a regular
+file, and reads at most 256 KiB from that same handle; a larger or unreadable
+file is refused before its contents reach QML. The panel sanitizes the text and
+stores only the resulting art locally. The source path is neither stored nor
+sent to the relay.
 
 Privacy: the opened URL (never message text) is an argument of the launched
 browser or floating window, so other local users could read it with `ps` on

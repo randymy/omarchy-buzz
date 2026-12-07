@@ -200,6 +200,16 @@ class HelperInstall(PackageFixture):
             installer.install(self.home, self.archive, self.sidecar, dry_run=True)
         self.version_run.assert_not_called()
 
+    def test_oversized_existing_helper_is_rejected_during_bounded_read(self):
+        installer.install(self.home, self.archive, self.sidecar)
+        path = self.paths()["bin/omarchy-buzz"]
+        path.write_bytes(path.read_bytes() + b"x")
+        self.calls.clear()
+        with patch.object(installer, "MAX_BINARY", 64):
+            with self.assertRaisesRegex(ValueError, "installed binary is too large"):
+                installer.uninstall(self.home, dry_run=True)
+        self.assertEqual(self.calls, [])
+
     def test_target_probe_mismatched_metadata_rejected(self):
         self.version_run.return_value = subprocess.CompletedProcess(
             [], 0, b'{"helperVersion":"9.9.9","protocolVersion":1,"backendRevision":"781d39510cf23cfe224e8f521ae06a23377e06de"}', b"")

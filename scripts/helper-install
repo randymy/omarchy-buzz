@@ -127,6 +127,30 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def digest_and_header(path, max_bytes):
+    """Hash a file without reading beyond the bounded byte cap.
+
+    The first 64 bytes are retained for ELF architecture validation. The file
+    is read through one open handle so a later path replacement cannot change
+    what was checked versus what was hashed.
+    """
+    hasher = hashlib.sha256()
+    header = bytearray()
+    total = 0
+    with path.open("rb") as source:
+        while True:
+            chunk = source.read(min(1024 * 1024, max_bytes - total + 1))
+            if not chunk:
+                break
+            if total + len(chunk) > max_bytes:
+                raise ValueError("installed binary is too large")
+            hasher.update(chunk)
+            if len(header) < 64:
+                header.extend(chunk[:64 - len(header)])
+            total += len(chunk)
+    return hasher.hexdigest(), bytes(header)
+
+
 def read_record(home):
     """The recorded hashes, or {} when the record is absent or not usable."""
     path = home / RECORD
@@ -283,7 +307,8 @@ def inspect_existing(paths, create=True, record=None):
         raise ValueError("partial installation; review installed files manually")
     if all(core):
         installed_binary = paths["bin/omarchy-buzz"]
-        if digest(installed_binary.read_bytes()) != record.get("bin/omarchy-buzz"):
+        binary_digest, binary_header = digest_and_header(installed_binary, MAX_BINARY)
+        if binary_digest != record.get("bin/omarchy-buzz"):
             raise ValueError("modified or unrecognized helper; review installed bytes manually")
         for name in REVIEWED:
             if not present[name]:
@@ -291,9 +316,7 @@ def inspect_existing(paths, create=True, record=None):
             data = paths[name].read_bytes()
             if data != (ROOT / name).read_bytes() and digest(data) != record.get(name):
                 raise ValueError(f"modified or unrecognized unit: {paths[name]}")
-        if paths["bin/omarchy-buzz"].stat().st_size > MAX_BINARY:
-            raise ValueError("installed binary is too large")
-        if architecture(paths["bin/omarchy-buzz"].read_bytes()[:64]) != {"arm64":"aarch64", "aarch64":"aarch64", "x86_64":"x86_64"}.get(platform.machine()):
+        if architecture(binary_header) != {"arm64":"aarch64", "aarch64":"aarch64", "x86_64":"x86_64"}.get(platform.machine()):
             raise ValueError("installed binary architecture mismatch")
     return all(core)
 

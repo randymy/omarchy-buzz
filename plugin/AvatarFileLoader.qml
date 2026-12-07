@@ -8,9 +8,8 @@ import "AnsiArt.js" as AnsiArt
 
 // Loads avatar art from a local .ans or .txt file the user names by absolute
 // path, typed or chosen with Browse… (the desktop's file chooser). The file is
-// checked before it is read (a regular file of at most 256 KiB), read once
-// with FileView, checked again, then sanitized: only the sanitized text is
-// handed on, never the path. Every failure is closed: no art
+// opened once and read through a bounded helper process, then sanitized: only
+// the sanitized text is handed on, never the path. Every failure is closed: no art
 // changes. Nothing is sent anywhere.
 ColumnLayout {
   id: root
@@ -52,9 +51,12 @@ ColumnLayout {
     pendingPath = path
     status = "reading"
     problem = ""
-    statOutput.expected = generation
-    check.command = ["stat", "-L", "--printf", "%F\n%s\n", "--", path]
-    check.running = true
+    reader.running = false
+    readerOutput.expected = generation
+    reader.command = ["python3", "-c",
+      "import os,stat,sys; fd=os.open(sys.argv[1],os.O_RDONLY); info=os.fstat(fd); limit=int(sys.argv[2]); sys.exit(2) if not stat.S_ISREG(info.st_mode) else None; sys.exit(3) if info.st_size > limit else None; data=os.read(fd,limit+1); sys.exit(3) if len(data) > limit else sys.stdout.buffer.write(data)",
+      path, String(maxBytes)]
+    reader.running = true
     return true
   }
   function finish(expected, text, bytes) {
@@ -69,32 +71,18 @@ ColumnLayout {
   }
 
   Process {
-    id: check
-    stdout: StdioCollector {
-      id: statOutput
-      property int expected: 0
-    }
+    id: reader
+    stdout: StdioCollector { id: readerOutput; property int expected: 0 }
     stderr: SplitParser { onRead: function(line) {} }
     onExited: function(exitCode) {
-      if (statOutput.expected !== root.generation || root.status !== "reading") return
-      var lines = statOutput.text.split("\n")
+      if (readerOutput.expected !== root.generation || root.status !== "reading") return
+      if (exitCode === 2) { root.fail("That path is not a regular file."); return }
+      if (exitCode === 3) { root.fail("The file is larger than 256 KiB."); return }
       if (exitCode !== 0) { root.fail("The file could not be read."); return }
-      if (lines[0] !== "regular file" && lines[0] !== "regular empty file") { root.fail("That path is not a regular file."); return }
-      if (!/^\d+$/.test(lines[1] || "") || parseInt(lines[1], 10) > root.maxBytes) { root.fail("The file is larger than 256 KiB."); return }
-      file.expected = root.generation
-      if (file.path === root.pendingPath) file.reload()
-      else file.path = root.pendingPath
+      var bytes = readerOutput.data
+      if (!bytes || typeof bytes.byteLength !== "number") { root.fail("The file could not be read."); return }
+      root.finish(readerOutput.expected, readerOutput.text, bytes.byteLength)
     }
-  }
-  FileView {
-    id: file
-    property int expected: 0
-    watchChanges: false
-    printErrors: false
-    blockLoading: false
-    // The size is checked again after reading: the file may have changed since.
-    onLoaded: root.finish(expected, text(), data().byteLength)
-    onLoadFailed: if (expected === root.generation && root.status === "reading") root.fail("The file could not be read.")
   }
 
   Ui.TextField {
