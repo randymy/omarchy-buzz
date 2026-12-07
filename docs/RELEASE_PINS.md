@@ -7,6 +7,26 @@ checkout. The same in-memory archive bytes are hashed and parsed before any
 version probe or installation. Local `install` remains a separate, explicitly
 trusted build path; `verify-package` remains a non-executing build check.
 
+## 0.0.32 provenance
+
+The December 7, 2026 release contains the bounded single-handle reads for
+installed helpers and local avatar files requested by the marketplace security
+review.
+
+- Source: `4dd323a7731e8f3c286989e3dbd0a11f76007b85`.
+- Build: [release workflow 47869956606](https://github.com/randymy/omarchy-buzz/actions/runs/47869956606).
+- Assets: [release v0.0.32](https://github.com/randymy/omarchy-buzz/releases/tag/v0.0.32), release ID `472612448`.
+- ARM64 archive asset `846504317`, 6,826,781 bytes; SHA-256
+  `eb21b062644e17e3dffe442178f2c866706ab37c29d5703628362d17997bde48`.
+- x86-64 archive asset `846504327`, 7,018,400 bytes; SHA-256
+  `c3e959a9cf00a44e90cab3324c265a6ead8075605ba81f10a4c0cc0da5c7355b`.
+
+Both archives were downloaded as data and verified with `scripts/verify-package`
+against the exact workflow artifacts and source revision. The release checksum
+manifest validated every published asset; neither downloaded binary was
+executed locally. These are observations used to propose fixed pins, not
+independent proof of build provenance.
+
 ## 0.0.30 provenance
 
 The November 29, 2026 pinning change retains helper version 0.0.30 and its
