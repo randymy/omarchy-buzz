@@ -5,7 +5,7 @@
   "version": "0.0.32",
   "author": "Buzz for Omarchy contributors",
   "license": "Apache-2.0",
-  "description": "Native Buzz rooms, recent history and message composition. Development preview.",
+  "description": "Bring Slack-like rooms to Omarchy—with threads, direct messages, and AI agents that can join the conversation. Use Buzz Official or run your own relay server. Try Buzz today.",
   "kinds": [
     "service",
     "bar-widget",
