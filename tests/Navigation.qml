@@ -115,11 +115,14 @@ ShellRoot {
     check(shown("buzzHistoryScroll").length === 1, label + ": room history not shown")
     check(shown("buzzClose").length === 0, label + ": the old Close · Esc button is still shown")
   }
-  // A view that replaced the room view: Back to rooms and its title, then ×.
+  // A view that replaced the room view: a context-specific Back action and its title, then ×.
   function expectSubView(name, title) {
     check(view.subView === name, "Expected view " + name + ", found " + view.subView)
     var back = one("buzzHeaderBack")
-    check(back.text === "← Back to rooms" && back.focusable && back.tooltipText === "Return to the room view · Esc",
+    var expectedBack = name === "agent" ? "← Back to agents" : name === "new-agent" ? "Cancel new agent" : "← Back to rooms"
+    var expectedTip = name === "agent" ? "Return to the agent list · Esc"
+      : name === "new-agent" ? "Discard this new agent draft · Esc" : "Return to the room view · Esc"
+    check(back.text === expectedBack && back.focusable && back.tooltipText === expectedTip,
       name + ": Back control wrong: " + back.text + " / " + back.tooltipText)
     check(shown("buzzHeaderTitle").length === 0, name + ": Buzz title still shown beside Back")
     check(one("buzzHeaderPlace").text === title, name + ": header title " + one("buzzHeaderPlace").text + ", expected " + title)

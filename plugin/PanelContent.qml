@@ -728,8 +728,8 @@ FocusScope {
     focusRooms()
   }
   // Header navigation. Every view that replaces the room view is listed here;
-  // the header then shows "← Back to rooms" and the view's title in place of
-  // the Buzz title and room name.
+  // the header then shows a context-specific way back and the view's title in
+  // place of the Buzz title and room name.
   readonly property string subView: settingsOpen ? "settings" : statusOpen ? "status"
     : communityView === "join" ? "join-community" : communityView === "create" ? "create-community"
     : communityView === "new-room" ? "new-room" : communityView === "room-settings" ? "room-settings"
@@ -1153,8 +1153,10 @@ FocusScope {
         id: headerBack
         objectName: "buzzHeaderBack"
         visible: root.subViewOpen
-        text: "← Back to rooms"
-        tooltipText: "Return to the room view · Esc"
+        text: root.agentEditorShown ? (root.agentEditorId === "" ? "Cancel new agent" : "← Back to agents") : "← Back to rooms"
+        tooltipText: root.agentEditorShown
+          ? (root.agentEditorId === "" ? "Discard this new agent draft · Esc" : "Return to the agent list · Esc")
+          : "Return to the room view · Esc"
         fontSize: Style.font.body * 1.15
         bordered: true
         horizontalPadding: Style.space(8)

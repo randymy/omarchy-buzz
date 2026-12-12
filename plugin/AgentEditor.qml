@@ -199,6 +199,8 @@ ColumnLayout {
       if (root.agents.requestType === "delete_agent" && root.agents.requestAgent === root.agentId) root.backRequested()
       else if (["update_agent", "enroll_agent_in", "leave_agent_community"].indexOf(root.agents.requestType) !== -1
           && root.agents.requestAgent === root.agentId) root.load()
+      else if (root.agents.requestType === "bring_agent_online" && root.agents.requestAgent === root.agentId)
+        root.backRequested()
     }
     // A persona removed elsewhere closes its editor.
     function onAgentsChanged() { if (!root.creating && !root.entry) root.backRequested() }
