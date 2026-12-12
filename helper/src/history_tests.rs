@@ -321,10 +321,14 @@ fn page_limits_scope_and_signatures_fail_whole_page() {
 fn bounded_plaintext_snapshot_preserves_explicit_truncation_and_partiality() {
     let relay = key(1);
     let user = key(2);
-    let r = row(&user, &"é\n\0".repeat(900));
+    let intact = row(&user, &"é".repeat(900));
+    let intact_result = reduce(room(), relay.public_key(), &[intact, head(&relay)], 200).unwrap();
+    assert!(!intact_result.rows[0].truncated);
+    assert_eq!(intact_result.rows[0].text.len(), 1800);
+    let r = row(&user, &"é\n\0".repeat(1200));
     let result = reduce(room(), relay.public_key(), &[r, head(&relay)], 200).unwrap();
     assert!(result.rows[0].truncated);
-    assert!(result.rows[0].text.len() <= 768);
+    assert!(result.rows[0].text.len() <= 4096);
     assert!(!result.rows[0].text.chars().any(char::is_control));
     assert_eq!(result.category, "history_completeness_unknown");
     assert!(!result.has_more);

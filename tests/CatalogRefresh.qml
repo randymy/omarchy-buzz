@@ -153,6 +153,8 @@ ShellRoot {
           recipients:test.noRecipients()})
         if (service.historyRows.length || service.threadRootId || service.historyCategory !== "history_access_denied" || service.resyncStage !== "")
           throw new Error("History error stayed hidden")
+        var historyError = test.findNamed(view, "buzzHistoryUnavailable", [])[0]
+        if (!historyError || !historyError.visible) throw new Error("History error left the room blank")
         // A refused thread read closes the thread.
         test.settle()
         test.blank()

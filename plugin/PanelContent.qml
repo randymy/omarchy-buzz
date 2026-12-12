@@ -2873,7 +2873,7 @@ FocusScope {
             verticalPadding: Style.space(2)
             focusable: true
             visible: root.service && !root.service.sampleMode && root.service.connection === "authenticated" && root.service.historySupported && root.service.selectedRoom !== null
-            onClicked: if (root.service) { root.service.refreshHistory(); root.service.refreshRecipients() }
+              onClicked: if (root.service) { root.service.refreshHistory(true); root.service.refreshRecipients() }
           }
           Ui.Button {
             objectName: "buzzRoomSettings"
@@ -3165,6 +3165,30 @@ FocusScope {
             width: parent.width
             height: childrenRect.height
             onHeightChanged: root.restoreHistoryAnchor()
+            Column {
+              objectName: "buzzHistoryUnavailable"
+              width: historyList.width
+              visible: !!root.service && root.service.selectedRoom !== null && root.service.historyState !== "snapshot"
+              spacing: Style.space(6)
+              Text {
+                width: parent.width
+                text: root.service ? root.service.historyLabel : ""
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                color: Commons.Color.foreground
+                opacity: 0.75
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+              }
+              Ui.Button {
+                visible: !!root.service && root.service.historyState !== "loading"
+                text: "Retry history"
+                tooltipText: "Load this room's recent messages again"
+                fontSize: Style.font.caption
+                focusable: true
+                onClicked: if (root.service) root.service.refreshHistory(true)
+              }
+            }
             Ui.Button {
               objectName: "buzzLoadOlder"
               anchors.horizontalCenter: parent.horizontalCenter

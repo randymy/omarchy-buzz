@@ -17,6 +17,8 @@ const OLDER_EVENTS: usize = 800;
 const OLDER_BYTES: usize = 2 * 1024 * 1024;
 const SUMMARY_REPLIES: u64 = 1_000_000;
 const SUMMARY_PARTICIPANTS: usize = 10;
+/// Match the panel's validated message bound and the send path's 4 KiB limit.
+const TEXT_BYTES: usize = 4096;
 // 9999-12-31T23:59:59Z; the panel rejects later instants as unrepresentable.
 const SUMMARY_TIME: u64 = 253_402_300_799;
 
@@ -265,7 +267,7 @@ fn text(value: &str) -> (String, bool) {
     let mut truncated = false;
     for ch in value.chars() {
         let ch = if ch.is_control() { ' ' } else { ch };
-        if output.len() + ch.len_utf8() > 768 {
+        if output.len() + ch.len_utf8() > TEXT_BYTES {
             truncated = true;
             break;
         }

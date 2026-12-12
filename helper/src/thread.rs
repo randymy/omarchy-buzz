@@ -21,6 +21,8 @@ const BYTES: usize = THREAD_PAGE_BYTES;
 const TOTAL_EVENTS: usize = 1000;
 const TOTAL_BYTES: usize = 2 * 1024 * 1024;
 const BUSY_ATTEMPTS: usize = 3;
+/// Match the panel's validated message bound and the send path's 4 KiB limit.
+const TEXT_BYTES: usize = 4096;
 
 #[derive(Clone, Debug)]
 pub struct Row {
@@ -96,7 +98,7 @@ fn text(value: &str) -> (String, bool) {
     let mut truncated = false;
     for ch in value.chars() {
         let ch = if ch.is_control() { ' ' } else { ch };
-        if out.len() + ch.len_utf8() > 768 {
+        if out.len() + ch.len_utf8() > TEXT_BYTES {
             truncated = true;
             break;
         }

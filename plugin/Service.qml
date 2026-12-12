@@ -419,6 +419,7 @@ Item {
   property int generation: 0
   property int requestSequence: 0
   property string pendingHistoryRequestId: ""
+  property int historyRetryBudget: 0
   property bool sendSupported: false
   property var drafts: ({})
   property string draftScopeKey: ""
@@ -2195,7 +2196,7 @@ Item {
       if (selectedRoomId !== roomId) { clearHistory(); clearRecipients() }
       selectedRoomId = roomId
       rememberRoom(roomId)
-      if (!sampleMode) { refreshHistory(); refreshRecipients() }
+      if (!sampleMode) { refreshHistory(true); refreshRecipients() }
     }
   }
   function uuidValue(value) { return typeof value === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(value) }
@@ -2549,6 +2550,8 @@ Item {
   function clearHistory() {
     endResync()
     clearThread()
+    historyTimeout.stop()
+    historyRetry.stop()
     activityObservation = ActivityObserver.fresh()
     pendingHistoryRequestId = ""
     historyRows = []
@@ -2558,6 +2561,7 @@ Item {
     historyNextCursor = null
     historyOlderState = "idle"
     historyLive = false
+    historyRetryBudget = 2
     clearOlderRequest()
   }
   function clearOlderRequest() {
@@ -2580,9 +2584,17 @@ Item {
     send("fetch_older", selectedRoomId)
     return true
   }
-  function refreshHistory() {
+  function historyRetryable(category) {
+    return ["", "request_busy", "history_unavailable", "history_timeout", "history_invalid"].indexOf(category) !== -1
+  }
+  function scheduleHistoryRetry() {
+    if (historyRetryBudget > 0 && historyRetryable(historyCategory)) historyRetry.restart()
+  }
+  function refreshHistory(resetRetries) {
     if (sampleMode || !historySupported || connection !== "authenticated" || !selectedRoom) return
+    if (resetRetries === true) historyRetryBudget = 2
     if (historyState !== "snapshot") historyState = "loading"
+    historyTimeout.restart()
     send("fetch_recent", selectedRoomId)
   }
   function clearThread() {
@@ -2880,7 +2892,7 @@ Item {
       if (!row || typeof row.id !== "string" || !/^[a-f0-9]{64}$/.test(row.id) || ids[row.id]
           || typeof row.author !== "string" || !/^[a-f0-9]{64}$/.test(row.author)
           || !Number.isInteger(row.time) || row.time < 0 || row.time > 253402300799
-          || !boundedString(row.text, 2048) || typeof row.edited !== "boolean"
+          || !boundedString(row.text, 4096) || typeof row.edited !== "boolean"
           || typeof row.truncated !== "boolean" || typeof row.unavailable !== "boolean"
           || (reactions != null && (!Number.isInteger(reactions.seen) || reactions.seen < 0 || reactions.seen > 200
             || !Number.isInteger(reactions.working) || reactions.working < 0 || reactions.working > 200
@@ -2890,7 +2902,7 @@ Item {
             || (thread.lastReplyAt !== null && (!Number.isInteger(thread.lastReplyAt) || thread.lastReplyAt < 0 || thread.lastReplyAt > 253402300799))
             || !Array.isArray(thread.participants) || thread.participants.length > 10
             || !thread.participants.every(function(key, index) { return typeof key === "string" && /^[a-f0-9]{64}$/.test(key) && thread.participants.indexOf(key) === index })))) return null
-      try { if (encodeURIComponent(row.text).replace(/%[A-F0-9]{2}/gi, "x").length > 2048) return null }
+      try { if (encodeURIComponent(row.text).replace(/%[A-F0-9]{2}/gi, "x").length > 4096) return null }
       catch (_) { return null }
       // Present exactly with the `attachments` capability; bounded per frame.
       var attached = []
@@ -3136,11 +3148,13 @@ Item {
         deliveryCategory = frame.category === "request_busy" ? "send_busy" : frame.category
       }
       if (frame.id === pendingHistoryRequestId) {
+        historyTimeout.stop()
         // A busy refresh of a displayed snapshot leaves it for the next automatic update.
         if (historyState === "snapshot") pendingHistoryRequestId = ""
         else {
           clearHistory()
           historyCategory = "request_busy"
+          scheduleHistoryRetry()
         }
       }
       if (frame.id === pendingOlderRequestId) {
@@ -3158,7 +3172,11 @@ Item {
         } else {
           threadRows = []
           threadState = "unavailable"
-          threadCategory = "thread_unavailable"
+          threadCategory = frame.category === "thread_access_denied" ? "thread_access_denied" : "thread_unavailable"
+          if (threadCategory !== "thread_access_denied" && threadRetryBudget > 0) {
+            threadRetryBudget--
+            threadRetry.restart()
+          }
         }
       }
       if (frame.id === pendingRecipientsRequestId) {
@@ -3316,6 +3334,14 @@ Item {
         if (!sameProjection(historyNextCursor, history.nextCursor)) historyNextCursor = history.nextCursor
         historyOlderState = history.olderState
         historyLive = history.live
+        if (history.state === "snapshot") {
+          historyTimeout.stop()
+          historyRetry.stop()
+          historyRetryBudget = 0
+        } else if (history.state === "unavailable") {
+          historyTimeout.stop()
+          scheduleHistoryRetry()
+        }
         // The helper took the request over, or the cursor it answered has moved on.
         if (olderRequested && (history.olderState === "loading" || JSON.stringify(history.nextCursor) !== olderRequestCursor)) clearOlderRequest()
       } else historyLive = false // a refresh closes the live subscription; the kept rows are a snapshot again
@@ -3587,13 +3613,39 @@ Item {
   }
 
   Timer {
+    id: historyRetry
+    interval: 800
+    onTriggered: {
+      if (root.sessionFailed || root.connection !== "authenticated" || !root.selectedRoom
+          || root.historyState !== "unavailable" || root.historyRetryBudget <= 0
+          || !root.historyRetryable(root.historyCategory)) return
+      root.historyRetryBudget--
+      root.refreshHistory(false)
+    }
+  }
+  Timer {
+    id: historyTimeout
+    interval: 15000
+    onTriggered: {
+      if (root.pendingHistoryRequestId === "") return
+      var hadSnapshot = root.historyState === "snapshot"
+      root.pendingHistoryRequestId = ""
+      if (!hadSnapshot) {
+        root.historyState = "unavailable"
+        root.historyCategory = "history_timeout"
+        root.scheduleHistoryRetry()
+      }
+    }
+  }
+  Timer {
     id: threadRetry
     interval: 300
     onTriggered: {
-      if (root.sessionFailed || root.connection !== "authenticated" || ["loading", "snapshot"].indexOf(root.threadState) === -1
+      if (root.sessionFailed || root.connection !== "authenticated" || ["loading", "snapshot", "unavailable"].indexOf(root.threadState) === -1
           || root.selectedRoomId !== root.threadRetryRoom || root.threadRootId !== root.threadRetryRoot
           || root.instanceId !== root.threadRetryInstance || root.generation !== root.threadRetryGeneration
           || !root.canOpenThread(root.threadRetryRoot)) return
+      if (root.threadState === "unavailable") root.threadState = "loading"
       root.send("fetch_thread", root.threadRetryRoom, root.threadRetryRoot)
     }
   }
@@ -3605,6 +3657,10 @@ Item {
       root.threadState = "unavailable"
       root.threadCategory = "thread_timeout"
       root.pendingThreadRequestId = ""
+      if (root.threadRetryBudget > 0) {
+        root.threadRetryBudget--
+        root.threadRetry.restart()
+      }
     }
   }
   // While the helper's live subscription is primed it refetches the open thread itself
