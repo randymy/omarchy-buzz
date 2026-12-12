@@ -106,7 +106,9 @@ pub fn parse(bytes: &[u8]) -> Result<Request, Option<String>> {
         // (default: the first); definition fields apply to every instance.
         "update_agent" => (&["agentId", "fields", "relay"], &["relay"]),
         "delete_agent" => (&["agentId", "forget"], &["forget"]),
-        "enroll_agent" | "start_agent" | "stop_agent" => (&["agentId", "relay"], &["relay"]),
+        "enroll_agent" | "start_agent" | "stop_agent" | "bring_agent_online" => {
+            (&["agentId", "relay"], &["relay"])
+        }
         "probe_model" => (&["agentId"], &[]),
         "set_start_at_login" => (&["agentId", "enabled", "relay"], &["relay"]),
         "enroll_agent_in" => (&["agentId", "relay", "rooms"], &[]),
@@ -191,6 +193,7 @@ mod tests {
             serde_json::json!({"type":"enroll_agent","agentId":AGENT}),
             serde_json::json!({"type":"start_agent","agentId":AGENT}),
             serde_json::json!({"type":"stop_agent","agentId":AGENT}),
+            serde_json::json!({"type":"bring_agent_online","agentId":AGENT}),
             serde_json::json!({"type":"set_start_at_login","agentId":AGENT,"enabled":true}),
             serde_json::json!({"type":"sign_in","harness":"codex"}),
             serde_json::json!({"type":"refresh_bundle","harness":"claude-code"}),
@@ -273,6 +276,7 @@ mod tests {
             serde_json::json!({"type":"leave_agent_community","agentId":AGENT,"relay":RELAY,"forget":true}),
             serde_json::json!({"type":"start_agent","agentId":AGENT,"relay":"relay.example"}),
             serde_json::json!({"type":"stop_agent","agentId":AGENT,"rooms":[ROOM]}),
+            serde_json::json!({"type":"bring_agent_online","agentId":AGENT,"harness":"codex"}),
         ] {
             assert_eq!(
                 parse(&frame(extra.clone())).unwrap_err(),

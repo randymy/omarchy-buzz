@@ -1590,6 +1590,21 @@ FocusScope {
                   selected: root.agentEditorShown && root.agentEditorId === modelData.id
                   onClicked: root.openAgentEditor(modelData.id)
                 }
+                Ui.Button {
+                  objectName: "buzzAgentQuickBringOnline"
+                  readonly property string agentId: modelData.id
+                  visible: {
+                    var instance = root.agentService.currentInstance(modelData)
+                    return !!instance && instance.state !== "active"
+                  }
+                  text: "Bring online"
+                  tooltipText: "Enroll or re-enroll this agent, then start its runner"
+                  fontSize: Style.font.caption
+                  focusable: true
+                  enabled: root.agentService.canMutate && !root.agentService.bundleStale(modelData.harness)
+                  opacity: enabled ? 1 : 0.5
+                  onClicked: root.agentService.bringOnlineAgent(modelData.id)
+                }
               }
             }
             Ui.Button {

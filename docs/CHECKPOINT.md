@@ -3508,9 +3508,9 @@ marked **Decided**.
   under "In other communities" as "· in <communities>". The editor edits the
   current community's rooms (requests name its relay), and lists
   **Communities**: each instance's state, rooms (names for this community's
-  verified rooms, short ids otherwise), Start/Stop for the other communities
-  (this one's are the editor's buttons), **Retry enrollment** for this
-  community when unpublished, and a confirmed **Leave <community>** while
+  verified rooms, short ids otherwise), Start/Stop/Bring online for the other communities
+  (this one's are the editor's buttons), **Bring online** for this community
+  when unpublished or its runner is offline, and a confirmed **Leave <community>** while
   there are two or more ("Its only community cannot be left; delete the agent
   instead."). **Add to <community>** (with this community's verified rooms)
   shows for an enrolled agent with no instance here when the helper is

@@ -216,7 +216,7 @@ ShellRoot {
         unit: "omarchy-buzz-agent-" + test.createdId + "-0123456789ab.service", state: "inactive"})]})
     if (!agents.acceptFrame(agentFrame("status", ["agent_manager"], validStatus([persona(), both])))
         || agents.currentAgents.length !== 2 || agents.otherAgents.length !== 0
-        || JSON.stringify(shown(offlineView, "buzzAgentRow").map(function(r) { return r.text })) !== JSON.stringify(["Fixture agent · stopped", "Both agent · stopped"])
+        || JSON.stringify(shown(offlineView, "buzzAgentRow").map(function(r) { return r.text })) !== JSON.stringify(["Fixture agent · runner offline", "Both agent · runner offline"])
         || shown(offlineView, "buzzAgentsOtherHeading").length
         || agents.currentInstance(agents.agent(test.createdId)).rooms[0] !== roomA
         || agents.savedFields(agents.agent(test.createdId)).rooms[0] !== roomA
@@ -386,7 +386,10 @@ ShellRoot {
           if (test.one(view, "buzzAgentsHeading").text !== "Agents" || test.shown(view, "buzzAgentsUnavailable").length)
             throw new Error("Agents section not shown for a connected agent service")
           var rows = test.shown(view, "buzzAgentRow")
-          if (rows.length !== 1 || rows[0].text !== "Fixture agent · stopped") throw new Error("Agent row wrong: " + rows.map(function(r) { return r.text }))
+          if (rows.length !== 1 || rows[0].text !== "Fixture agent · runner offline") throw new Error("Agent row wrong: " + rows.map(function(r) { return r.text }))
+          if (test.shown(view, "buzzAgentQuickBringOnline").length !== 1
+              || test.one(view, "buzzAgentQuickBringOnline").text !== "Bring online")
+            throw new Error("Offline agent has no quick recovery action")
           test.one(view, "buzzNewAgent")
           if (test.shown(view, "buzzAgentEditor").length) throw new Error("Editor open before it was asked for")
           // An agent of another community: listed below, muted, read-only.
@@ -401,7 +404,7 @@ ShellRoot {
             throw new Error("Read-only editor does not name the agent's community: " + test.one(view, "buzzAgentOtherCommunity").text)
           // Its communities, read-only: no Start, Stop or Leave for them here.
           if (test.one(view, "buzzAgentCommunitiesHeading").text !== "Communities"
-              || test.one(view, "buzzAgentInstanceLabel").text !== "Elsewhere · running · starts at login"
+              || test.one(view, "buzzAgentInstanceLabel").text !== "Elsewhere · runner online · starts at login"
               || test.one(view, "buzzAgentInstanceRooms").text !== "Room 99999999…"
               || test.shown(view, "buzzAgentInstanceStart").length || test.shown(view, "buzzAgentInstanceStop").length
               || test.shown(view, "buzzAgentLeave").length)
@@ -431,7 +434,7 @@ ShellRoot {
               || test.findNamed(view, "buzzAgentEditor", [])[0].readOnly)
             throw new Error("Current community's agent not editable or community line wrong")
           // One community: listed, its Start is the editor's own, it cannot be left; nothing to add.
-          if (test.one(view, "buzzAgentInstanceLabel").text !== "Fixture (this community) · stopped"
+          if (test.one(view, "buzzAgentInstanceLabel").text !== "Fixture (this community) · runner offline"
               || test.one(view, "buzzAgentInstanceRooms").text !== "# Synthetic general"
               || test.shown(view, "buzzAgentInstanceStart").length || test.shown(view, "buzzAgentLeave").length
               || test.one(view, "buzzAgentLastCommunity").text !== "Its only community cannot be left; delete the agent instead."
@@ -596,7 +599,11 @@ ShellRoot {
             throw new Error("A second mutating request was allowed while one is pending")
           test.stage = 3
         } else if (test.stage === 3 && agents.requestState === "done" && agents.agent(test.agentId).unit === "active") {
-          if (test.shown(view, "buzzAgentRow")[0].text !== "Fixture agent · running" || test.shown(view, "buzzAgentStart").length)
+          var fixtureQuickAction = test.shown(view, "buzzAgentQuickBringOnline").filter(function(button) {
+            return button.agentId === test.agentId
+          })
+          if (test.shown(view, "buzzAgentRow")[0].text !== "Fixture agent · runner online"
+              || test.shown(view, "buzzAgentStart").length || fixtureQuickAction.length)
             throw new Error("Running agent not shown")
           // Like rooms, the choice changes how the agent is launched: saving stops it.
           test.one(view, "buzzAgentDms").clicked()

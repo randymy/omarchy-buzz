@@ -437,6 +437,40 @@ async fn enroll_start_stop_login_and_delete_through_fakes() {
 }
 
 #[tokio::test]
+async fn bring_agent_online_enrolls_and_starts_in_one_request() {
+    let _network_fixture = crate::NETWORK_TEST_LOCK.lock().await;
+    let relay = relay(|_| Answer::Accept, false).await;
+    let f = fixture(&relay.url);
+    let id = f.create(serde_json::json!({})).await.unwrap();
+    f.ready("codex");
+
+    f.run(serde_json::json!({"type":"bring_agent_online","agentId":id}))
+        .await
+        .unwrap();
+
+    let agent = f.agent(&id);
+    assert!(agent.enrolled && agent.published);
+    assert_eq!(agent.unit, "active");
+    let name = store::unit_name(&id);
+    let calls = f.control.calls.lock().unwrap().clone();
+    assert!(calls.contains(&unit::reload_argv()));
+    assert!(calls.contains(&unit::op_argv(Op::Start, &name).unwrap()));
+    assert!(calls.contains(&unit::show_argv(&name).unwrap()));
+
+    // The same recovery action is safe after a normal stop: it starts the
+    // existing enrolled runner without creating a second identity.
+    let identity = agent.identity.clone().unwrap();
+    f.run(serde_json::json!({"type":"stop_agent","agentId":id}))
+        .await
+        .unwrap();
+    f.run(serde_json::json!({"type":"bring_agent_online","agentId":id}))
+        .await
+        .unwrap();
+    assert_eq!(f.agent(&id).identity.as_deref(), Some(identity.as_str()));
+    assert_eq!(f.agent(&id).unit, "active");
+}
+
+#[tokio::test]
 async fn delete_with_forget_removes_the_identity() {
     let _network_fixture = crate::NETWORK_TEST_LOCK.lock().await;
     let relay = relay(|_| Answer::Accept, false).await;

@@ -476,6 +476,10 @@ impl Service {
                 let (id, relay) = at()?;
                 self.start(&id, &relay).await
             }
+            "bring_agent_online" => {
+                let (id, relay) = at()?;
+                self.bring_online(&id, &relay).await
+            }
             "stop_agent" => {
                 let (id, relay) = at()?;
                 self.stop(&id, &relay).await
@@ -1196,6 +1200,29 @@ impl Service {
         .await;
         self.inspect_units().await;
         result
+    }
+
+    /// Enrolls or re-enrolls an instance when necessary, then starts its
+    /// runner. This is the single recovery path used by the panel: an agent
+    /// that is stopped, failed, unpublished, or not yet enrolled can be
+    /// brought online with one request. An already active runner is left
+    /// alone after its enrollment state is repaired.
+    async fn bring_online(&self, id: &str, relay: &str) -> Result<(), &'static str> {
+        let persona = self.persona_at(id, relay)?;
+        if persona.identity.is_none() || !persona.published {
+            self.enroll(id, relay).await?;
+        }
+        let persona = self.persona_at(id, relay)?;
+        let key = persona.key();
+        let control = self.deps.control.clone();
+        let name = store::unit_name(&key);
+        let state = blocking(move || control.state(&name)).await;
+        self.units.lock().unwrap().insert(key, state);
+        if state == "active" {
+            self.publish();
+            return Ok(());
+        }
+        self.start(id, relay).await
     }
 
     /// Re-reads harness readiness; refuses a stale or missing bundle and a

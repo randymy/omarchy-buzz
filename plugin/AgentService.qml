@@ -45,7 +45,7 @@ Item {
   readonly property var harnessIds: ["claude-code", "codex"]
   readonly property var errorCategories: ["agent_invalid", "agent_busy", "agent_limit", "harness_missing", "bundle_stale",
     "not_signed_in", "enroll_failed", "unit_failed", "workspace_refused", "relay_unavailable"]
-  readonly property var mutatingTypes: ["create_agent", "update_agent", "delete_agent", "enroll_agent", "start_agent",
+  readonly property var mutatingTypes: ["create_agent", "update_agent", "delete_agent", "enroll_agent", "start_agent", "bring_agent_online",
     "stop_agent", "set_start_at_login", "sign_in", "refresh_bundle", "probe_model", "enroll_agent_in", "leave_agent_community"]
   // One agent can be enrolled in up to this many communities (its instances).
   readonly property int maxInstances: 4
@@ -261,7 +261,7 @@ Item {
     if (!entry) return ""
     if (!entry.enrolled) return "not enrolled"
     var shown = instance || currentInstance(entry)
-    return ({active: "running", inactive: "stopped", failed: "failed"})[shown ? shown.state : entry.unit] || "unknown"
+    return ({active: "runner online", inactive: "runner offline", failed: "runner offline · failed", unknown: "runner status unknown"})[shown ? shown.state : entry.unit] || "runner status unknown"
   }
   function categorySentence(category) {
     return ({
@@ -283,7 +283,7 @@ Item {
   }
   function requestLabel(type) {
     return ({create_agent: "Creating agent", update_agent: "Saving agent", delete_agent: "Deleting agent",
-      enroll_agent: "Enrolling agent", start_agent: "Starting agent", stop_agent: "Stopping agent",
+      enroll_agent: "Enrolling agent", start_agent: "Starting agent", bring_agent_online: "Bringing agent online", stop_agent: "Stopping agent",
       set_start_at_login: "Changing start at login", sign_in: "Opening sign-in",
       refresh_bundle: "Refreshing harness bundle", probe_model: "Testing model",
       enroll_agent_in: "Adding agent to community", leave_agent_community: "Leaving community"})[type] || "Agent request"
@@ -667,6 +667,12 @@ Item {
     var entry = agent(id), instance = targetInstance(entry, relay)
     if (!manageable(id) || !instance || !entry.enrolled || !instance.published || instance.state === "active" || bundleStale(entry.harness)) return false
     return mutate({type: "start_agent", agentId: id, relay: instance.relay}, id)
+  }
+  // Enroll or re-enroll the instance when needed, then start its runner.
+  function bringOnlineAgent(id, relay) {
+    var entry = agent(id), instance = targetInstance(entry, relay)
+    if (!manageable(id) || !instance || instance.state === "active" || bundleStale(entry.harness)) return false
+    return mutate({type: "bring_agent_online", agentId: id, relay: instance.relay}, id)
   }
   function stopAgent(id, relay) {
     var entry = agent(id), instance = targetInstance(entry, relay)

@@ -67,7 +67,7 @@ ShellRoot {
   // and read-only with only their own rooms, and a direct message with an
   // agent exists only in the community where it was opened.
   function expectAgents(current, other, dms) {
-    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current.map(function(name) { return name + " · stopped" })),
+    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current.map(function(name) { return name + " · runner offline" })),
       "Current agents wrong: " + texts("buzzAgentRow"))
     check(JSON.stringify(texts("buzzAgentOtherRow")) === JSON.stringify(other), "Other agents wrong: " + texts("buzzAgentOtherRow"))
     check(shown("buzzAgentsOtherHeading").length === (other.length ? 1 : 0), "Other heading wrong")
@@ -166,7 +166,7 @@ ShellRoot {
             "vClaude not read-only here: " + one("buzzAgentOtherCommunity").text)
           check(shown("buzzAgentSave").length === 0 && shown("buzzAgentStart").length === 0 && shown("buzzAgentDelete").length === 0, "Actions offered for another community's agent")
           check(JSON.stringify(test.editorRooms()) === JSON.stringify(["x Room aaaaaaaa…"]), "vClaude's rooms shown with this community's: " + test.editorRooms())
-          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first · stopped"]), "vClaude's communities wrong: " + test.instanceLabels())
+          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first · runner offline"]), "vClaude's communities wrong: " + test.instanceLabels())
           // Add to this community, with this community's verified rooms.
           check(JSON.stringify(texts("buzzAgentAddRoom")) === JSON.stringify(["# night-shift"]) && !one("buzzAgentAddToCommunity").enabled
             && one("buzzAgentAddToCommunity").text === "Add to second", "Add to second wrong: " + texts("buzzAgentAddRoom"))
@@ -189,14 +189,14 @@ ShellRoot {
           check(!vclaude.readOnly && one("buzzAgentCommunity").text === "Community: second" && shown("buzzAgentAddSection").length === 0,
             "vClaude not managed here after Add")
           check(JSON.stringify(test.editorRooms()) === JSON.stringify(["x # night-shift"]), "vClaude's rooms here wrong: " + test.editorRooms())
-          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first · stopped", "second (this community) · stopped"]),
+          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first · runner offline", "second (this community) · runner offline"]),
             "vClaude's communities wrong: " + test.instanceLabels())
           check(JSON.stringify(texts("buzzAgentLeave")) === JSON.stringify(["Leave first", "Leave second"]), "Leave buttons wrong: " + texts("buzzAgentLeave"))
           // The first community's instance is started from here, by its own relay.
           check(JSON.stringify(shown("buzzAgentInstanceStart").map(function(b) { return b.relay })) === JSON.stringify([test.first]), "Per-community Start wrong")
           test.openAgent("Both bot")
           check(one("buzzAgentCommunity").text === "Community: second" && JSON.stringify(test.instanceLabels())
-            === JSON.stringify(["second (this community) · stopped", "first · stopped"]), "Both bot's communities wrong: " + test.instanceLabels())
+            === JSON.stringify(["second (this community) · runner offline", "first · runner offline"]), "Both bot's communities wrong: " + test.instanceLabels())
           test.shown("buzzAgentRow")[1].clicked()
           check(!findNamed(view, "buzzAgentEditor", [])[0].readOnly && one("buzzAgentCommunity").text === "Community: second", "Night bot not editable here")
           check(JSON.stringify(test.editorRooms()) === JSON.stringify(["x # night-shift"]), "Night bot's rooms wrong: " + test.editorRooms())
@@ -242,7 +242,7 @@ ShellRoot {
           check(left.length === 1 && JSON.stringify(Object.keys(left[0]).sort()) === JSON.stringify(["agentId", "id", "instanceId", "relay", "type", "version"])
             && left[0].relay === test.second, "leave_agent_community shape wrong: " + JSON.stringify(left))
           test.expectAgents(["vClaude", "Both bot"], ["Night bot · in second"], ["vClaude"])
-          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first (this community) · stopped"]) && shown("buzzAgentLeave").length === 0
+          check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first (this community) · runner offline"]) && shown("buzzAgentLeave").length === 0
             && shown("buzzAgentLastCommunity").length === 1, "Both bot's last community could be left: " + test.instanceLabels())
           check(!service.agents.leaveCommunity("77777777-7777-4777-8777-777777777777", test.first), "Service sent a leave for the last community")
           view.closeAgentEditor()

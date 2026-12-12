@@ -186,12 +186,10 @@ can add someone, and that a non-member can add themselves to an open room. It
 does not state whether a plain member may add another identity, such as an
 agent, to an open room, and no non-owner enrollment has been tried live.
 
-So if **Enroll** fails (`enroll_failed`) for a room, ask the owner to make you
+So if **Bring online** fails (`enroll_failed`) for a room, ask the owner to make you
 an owner or admin of that room in Buzz Desktop, or pick a room you own, then
-retry: **Enroll** again while the agent has no identity yet, otherwise
-**Retry enrollment** on this community's line under **Communities** in the
-editor. A retry reuses the agent's identity and adds only rooms not yet
-acknowledged.
+click **Bring online** again. The recovery action reuses the agent's identity
+when it has one, republishes the community membership, and starts the runner.
 
 ## 8. The same agent in another community
 

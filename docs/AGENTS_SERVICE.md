@@ -145,7 +145,7 @@ when none is configured; an agent's `relay` is its own community's canonical
 relay and `community` that community's local name from the configuration, or
 the relay's `host[:port]` when the configuration no longer lists it; `id` is a lowercase UUID v4; `enrolled`
 is true only with a non-null `identity`; at most 16 agents. `pending.type` is
-one of the twelve mutating types; `category` is non-null exactly when `state` is
+one of the thirteen mutating types; `category` is non-null exactly when `state` is
 `failed`; `detail` (added with the model check) is null or, only when `failed`,
 a fixed code (so far only `model_not_for_harness`). `modelProbe` (see Model
 check) is always present: `idle` with a null `agentId`, empty `model` and null
@@ -162,7 +162,7 @@ The target agent is `agentId` because `id` is the request UUID:
 | `create_agent` | `fields:{name, description, instructions, harness, model, rooms, respondTo, workspace, startAtLogin, answersDms, acpCommand:"buzz-acp"}` (all present; empty `workspace` = service default) |
 | `update_agent` | `agentId`, `fields` with only the changed persona fields (never `startAtLogin`), `relay` (optional) |
 | `delete_agent` | `agentId`, `forget` (optional, default false) |
-| `enroll_agent`, `start_agent`, `stop_agent` | `agentId`, `relay` (optional) |
+| `enroll_agent`, `start_agent`, `stop_agent`, `bring_agent_online` | `agentId`, `relay` (optional) |
 | `set_start_at_login` | `agentId`, `enabled`, `relay` (optional) |
 | `enroll_agent_in` | `agentId`, `relay`, `rooms` (1–8 distinct canonical room UUIDs) |
 | `leave_agent_community` | `agentId`, `relay` |
@@ -191,6 +191,14 @@ missing or was refused. A `stale` bundle matches its own `bundle.json` but its
 launcher differs from the installed scripts; `start_agent` refuses it with
 `bundle_stale`. Running agents keep the launcher they started with until they
 are restarted.
+
+`bring_agent_online` is the panel's one-step recovery request. It enrolls or
+re-enrolls the selected community instance when its identity or publication is
+missing, then starts the per-agent systemd runner. An already active runner is
+left running after its enrollment state is repaired. The panel reports
+`runner online`, `runner offline`, `runner offline · failed`, or
+`runner status unknown`; it never
+claims that an active systemd unit proves a live provider response.
 
 The outcome of a request is either an error frame with its `id` (malformed or
 refused before it runs, `agent_busy`) or `status.pending` with its `requestId`

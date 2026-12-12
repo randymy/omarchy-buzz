@@ -316,6 +316,19 @@ ColumnLayout {
               onClicked: root.agents.startAgent(root.agentId, modelData.relay)
             }
             Ui.Button {
+              objectName: "buzzAgentInstanceBringOnline"
+              readonly property string relay: modelData.relay
+              visible: !instanceRow.here && modelData.state !== "active"
+                && (!modelData.published || ["failed", "unknown"].indexOf(modelData.state) !== -1)
+              text: "Bring online"
+              tooltipText: "Enroll or re-enroll this community, then start the runner"
+              fontSize: Style.font.caption
+              focusable: true
+              enabled: root.agents.canMutate && !root.bundleStale
+              opacity: enabled ? 1 : 0.5
+              onClicked: root.agents.bringOnlineAgent(root.agentId, modelData.relay)
+            }
+            Ui.Button {
               objectName: "buzzAgentInstanceStop"
               readonly property string relay: modelData.relay
               visible: !instanceRow.here && modelData.state === "active"
@@ -325,18 +338,6 @@ ColumnLayout {
               enabled: root.agents.canMutate
               opacity: enabled ? 1 : 0.5
               onClicked: root.agents.stopAgent(root.agentId, modelData.relay)
-            }
-            Ui.Button {
-              objectName: "buzzAgentInstanceRetry"
-              readonly property string relay: modelData.relay
-              // Publication there failed: retried in this community only (its rooms are checked here).
-              visible: !modelData.published && instanceRow.here
-              text: "Retry enrollment"
-              fontSize: Style.font.caption
-              focusable: true
-              enabled: root.agents.canMutate
-              opacity: enabled ? 1 : 0.5
-              onClicked: root.agents.enrollAgent(root.agentId)
             }
             Ui.Button {
               objectName: "buzzAgentLeave"
@@ -786,13 +787,13 @@ ColumnLayout {
     Ui.Button {
       objectName: "buzzAgentEnroll"
       visible: !!root.entry && !root.entry.enrolled && !root.readOnly
-      text: "Enroll"
-      tooltipText: "Create the agent's identity and add it to its rooms"
+      text: "Bring online"
+      tooltipText: "Enroll this agent, publish it to its rooms, and start its runner"
       fontSize: Style.font.caption
       focusable: true
       enabled: !!root.agents && root.agents.canMutate
       opacity: enabled ? 1 : 0.5
-      onClicked: root.agents.enrollAgent(root.agentId)
+      onClicked: root.agents.bringOnlineAgent(root.agentId, root.instance.relay)
     }
     Ui.Button {
       objectName: "buzzAgentStart"
@@ -804,6 +805,19 @@ ColumnLayout {
       enabled: !!root.agents && root.agents.canMutate && !root.bundleStale
       opacity: enabled ? 1 : 0.5
       onClicked: root.agents.startAgent(root.agentId, root.instance.relay)
+    }
+    Ui.Button {
+      objectName: "buzzAgentBringOnline"
+      visible: !!root.entry && !!root.instance && !root.readOnly && root.entry.enrolled
+        && root.instance.state !== "active"
+        && (!root.instance.published || ["failed", "unknown"].indexOf(root.instance.state) !== -1)
+      text: "Bring online"
+      tooltipText: root.bundleStale ? "Harness bundle needs a refresh" : "Enroll or re-enroll this agent, then start its runner"
+      fontSize: Style.font.caption
+      focusable: true
+      enabled: !!root.agents && root.agents.canMutate && !root.bundleStale
+      opacity: enabled ? 1 : 0.5
+      onClicked: root.agents.bringOnlineAgent(root.agentId, root.instance.relay)
     }
     Ui.Button {
       objectName: "buzzRefreshBundle"
