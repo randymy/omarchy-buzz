@@ -5,7 +5,7 @@
   "version": "0.0.32",
   "author": "Buzz for Omarchy contributors",
   "license": "Apache-2.0",
-  "description": "Bring Slack-like rooms to Omarchy—with threads, direct messages, and AI agents that can join the conversation. Use Buzz Official or run your own relay server. Try Buzz today.",
+  "description": "Bring Slack-like rooms to Omarchy with custom ASCII avatars, threads, direct messages, reactions, notifications, and AI agents. Use Buzz Official or your own relay, create agents with custom instructions, and bring Claude or Codex into conversations. Native panel and bar widget—no browser required.",
   "kinds": [
     "service",
     "bar-widget",
