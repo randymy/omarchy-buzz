@@ -217,6 +217,7 @@ ShellRoot {
         } else if (test.stage === 61) {
           // A chosen file URL is decoded, fills the field and is attached at once.
           var field = one("buzzComposerAttachPath")
+          var chooser = one("buzzBrowse", one("buzzComposerAttachRow"))
           chooser.forceActiveFocus()
           input.keyClick(Qt.Key_Return)
           field.textChanged.connect(test.recordField)
