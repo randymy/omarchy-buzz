@@ -2154,10 +2154,10 @@ Item {
     var scope = draftScopeFor(rootId)
     return selectedRoomId === "" ? [] : pendingAttachments.filter(function(item) { return item.scope === scope })
   }
-  function uploadAttachment(path, rootId) {
+  function uploadAttachment(path, rootId, exactPath) {
     if (!attachmentsAvailable || connection !== "authenticated" || uploadLocal === "sending" || upload.state === "uploading"
         || !selectedRoom || typeof path !== "string") return false
-    path = path.trim()
+    path = exactPath === true ? path : path.trim()
     if (!plainPath(path)) { uploadLocal = "failed"; uploadLocalCategory = "attachment_invalid"; uploadLocalScope = draftScopeFor(rootId); return false }
     if (rootId && !canReplyTo(rootId)) return false
     if (pendingFor(rootId).length >= 4) { uploadLocal = "failed"; uploadLocalCategory = "attachment_invalid"; uploadLocalScope = draftScopeFor(rootId); return false }

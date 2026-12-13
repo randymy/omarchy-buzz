@@ -165,6 +165,19 @@ ShellRoot {
             "Chooser folder or filters wrong: " + chooser.folder + " " + chooser.nameFilters)
           type(one("buzzComposerAttachPath"), "typed/by hand")
           var localBefore = service.uploadLocal
+          // A reconnect while the dialog is open invalidates its result.
+          var generationBefore = service.generation
+          service.generation += 1
+          chooserStub.accepted("file:///home/fixture/stale.png")
+          check(one("buzzComposerAttachPath").text === "typed/by hand" && service.uploadLocal === localBefore
+              && one("buzzComposerBrowseProblem").text.indexOf("room or connection changed") !== -1,
+            "A stale chooser result was used: " + one("buzzComposerAttachPath").text + " " + service.uploadLocal)
+          // Keep the fixture helper and the UI on the same generation for the
+          // upload assertions that follow.
+          service.generation = generationBefore
+          chooser.forceActiveFocus()
+          input.keyClick(Qt.Key_Return)
+          check(chooserStub.opens === 2, "Chooser did not bind a new session after the stale result")
           // Cancel, a relative path and a path with .. leave the field as it was and send nothing.
           chooserStub.rejected()
           chooserStub.accepted("relative/photo.png")
@@ -204,10 +217,13 @@ ShellRoot {
         } else if (test.stage === 61) {
           // A chosen file URL is decoded, fills the field and is attached at once.
           var field = one("buzzComposerAttachPath")
+          var chooser = one("buzzBrowse", one("buzzComposerAttachRow"))
+          chooser.forceActiveFocus()
+          input.keyClick(Qt.Key_Return)
           field.textChanged.connect(test.recordField)
-          chooserStub.accepted("file:///home/fixture/shot%202.png")
+          chooserStub.accepted("file:///home/fixture/%20shot%202.png%20")
           field.textChanged.disconnect(test.recordField)
-          check(test.fieldHistory.join("|") === "/home/fixture/shot 2.png|" && field.text === "" && service.uploadLocal === "sending"
+          check(test.fieldHistory.join("|") === "/home/fixture/ shot 2.png |" && field.text === "" && service.uploadLocal === "sending"
             && shown("buzzComposerBrowseProblem").length === 0, "Chosen file not filled and attached: " + JSON.stringify(test.fieldHistory))
           test.lastClick = test.ticks
           test.stage = 7
@@ -241,7 +257,7 @@ ShellRoot {
           var removed = requests("remove_pending_attachment")
           check(sends.length === 1 && sends[0].text === "" && Object.keys(sends[0]).sort().join(",")
             === "generation,id,instanceId,mentions,roomId,text,type,version", "Send wrong: " + JSON.stringify(sends))
-          check(uploads.map(function(r) { return r.path }).join("|") === "/home/fixture/evil.svg|/home/fixture/notes.pdf|/home/fixture/shot 2.png"
+          check(uploads.map(function(r) { return r.path }).join("|") === "/home/fixture/evil.svg|/home/fixture/notes.pdf|/home/fixture/ shot 2.png "
             && uploads.every(function(r) { return Object.keys(r).sort().join(",") === "id,path,roomId,type,version" }),
             "Uploads wrong: " + JSON.stringify(uploads))
           check(downloads.map(function(r) { return r.hash }).join(",") === test.pdfHash + "," + test.pngHash
