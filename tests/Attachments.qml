@@ -166,11 +166,15 @@ ShellRoot {
           type(one("buzzComposerAttachPath"), "typed/by hand")
           var localBefore = service.uploadLocal
           // A reconnect while the dialog is open invalidates its result.
+          var generationBefore = service.generation
           service.generation += 1
           chooserStub.accepted("file:///home/fixture/stale.png")
           check(one("buzzComposerAttachPath").text === "typed/by hand" && service.uploadLocal === localBefore
               && one("buzzComposerBrowseProblem").text.indexOf("room or connection changed") !== -1,
             "A stale chooser result was used: " + one("buzzComposerAttachPath").text + " " + service.uploadLocal)
+          // Keep the fixture helper and the UI on the same generation for the
+          // upload assertions that follow.
+          service.generation = generationBefore
           chooser.forceActiveFocus()
           input.keyClick(Qt.Key_Return)
           check(chooserStub.opens === 2, "Chooser did not bind a new session after the stale result")
