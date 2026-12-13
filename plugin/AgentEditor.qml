@@ -199,7 +199,8 @@ ColumnLayout {
       if (root.agents.requestType === "delete_agent" && root.agents.requestAgent === root.agentId) root.backRequested()
       else if (["update_agent", "enroll_agent_in", "leave_agent_community"].indexOf(root.agents.requestType) !== -1
           && root.agents.requestAgent === root.agentId) root.load()
-      else if (root.agents.requestType === "bring_agent_online" && root.agents.requestAgent === root.agentId)
+      else if (root.agents.requestType === "bring_agent_online" && root.agents.requestAgent === root.agentId
+          && !root.dirty)
         root.backRequested()
     }
     // A persona removed elsewhere closes its editor.
@@ -771,6 +772,14 @@ ColumnLayout {
       if (root.harnessState && root.harnessState.signedIn === null) parts.push(root.agents.harnessLabel(root.harnessState.id) + " sign-in state unknown")
       return parts.join(" · ")
     }
+  }
+  Caption {
+    objectName: "buzzAgentPendingChanges"
+    visible: !!root.agents && root.dirty && root.agents.requestType === "bring_agent_online"
+      && root.agents.requestState === "done"
+    text: "Agent is online. Save your pending changes or discard them before leaving."
+    wrapMode: Text.WordWrap
+    elide: Text.ElideNone
   }
   Flow {
     Layout.fillWidth: true

@@ -444,6 +444,13 @@ ShellRoot {
           if (test.shown(view, "buzzHistoryScroll").length) throw new Error("Room view still shown beside the editor")
           if (test.one(view, "buzzAgentName").text !== "Fixture agent" || test.one(view, "buzzAgentInstructions").text !== "Answer briefly.")
             throw new Error("Editor did not load the fixture's agent")
+          test.one(view, "buzzAgentInstructions").text = "Unsaved instructions."
+          if (test.one(view, "buzzHeaderBack").text !== "Discard changes"
+              || test.one(view, "buzzHeaderBack").tooltipText.indexOf("Discard unsaved changes") === -1)
+            throw new Error("Dirty agent editor does not make discard explicit")
+          test.findNamed(view, "buzzAgentEditor", [])[0].load()
+          if (test.one(view, "buzzHeaderBack").text !== "← Back to agents")
+            throw new Error("Clean agent editor still offers discard")
           var rooms = test.shown(view, "buzzAgentRoom")
           if (rooms.length !== 2 || !rooms[0].checked || rooms[1].checked) throw new Error("Room choices are not the verified rooms")
           // The Codex bundle's launcher is stale: Start waits for a refresh.

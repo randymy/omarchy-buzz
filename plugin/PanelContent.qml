@@ -1153,9 +1153,12 @@ FocusScope {
         id: headerBack
         objectName: "buzzHeaderBack"
         visible: root.subViewOpen
-        text: root.agentEditorShown ? (root.agentEditorId === "" ? "Cancel new agent" : "← Back to agents") : "← Back to rooms"
+        text: root.agentEditorShown ? (root.agentEditorId === "" ? "Cancel new agent"
+          : (agentEditor.dirty ? "Discard changes" : "← Back to agents")) : "← Back to rooms"
         tooltipText: root.agentEditorShown
-          ? (root.agentEditorId === "" ? "Discard this new agent draft · Esc" : "Return to the agent list · Esc")
+          ? (root.agentEditorId === "" ? "Discard this new agent draft · Esc"
+            : (agentEditor.dirty ? "Discard unsaved changes and return to the agent list · Esc"
+              : "Return to the agent list · Esc"))
           : "Return to the room view · Esc"
         fontSize: Style.font.body * 1.15
         bordered: true
