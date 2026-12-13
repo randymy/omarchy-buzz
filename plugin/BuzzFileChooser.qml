@@ -37,6 +37,7 @@ Ui.Button {
   signal chosen(string path)
   signal refused(string reason)
   signal canceled()
+  signal opened()
 
   // A plain absolute path from a file:// URL (or a plain path), or "" when refused.
   function localPath(value) {
@@ -65,11 +66,12 @@ Ui.Button {
     return true
   }
   function open() {
-    if (stub) { stub.open(); return }
+    if (stub) { opened(); stub.open(); return }
     if (picker.running) return
     var command = ["/usr/bin/python3", pickerScript, root.title, root.folder]
     for (var i = 0; i < root.nameFilters.length; i++) command.push(String(root.nameFilters[i]))
     picker.command = command
+    opened()
     picker.running = true
   }
   onClicked: open()

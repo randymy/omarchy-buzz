@@ -20,13 +20,25 @@ ColumnLayout {
   // The 📎 control reveals a field for a file's full path, with Browse… for the
   // desktop's file chooser; the helper checks the path either way.
   property bool attachOpen: false
+  property var attachPickerScope: null
   readonly property var pending: service && service.attachmentsSupported ? service.pendingFor(rootId) : []
   readonly property string uploadNote: service && service.attachmentsSupported ? service.uploadLabelFor(rootId) : ""
-  function attach() {
+  function attach(path, exactPath) {
     if (!service || !service.composeScope(rootId)) return false
-    if (!service.uploadAttachment(attachPath.text, rootId)) return false
+    var value = path === undefined ? attachPath.text : path
+    if (!service.uploadAttachment(value, rootId, exactPath === true)) return false
     attachPath.text = ""
     return true
+  }
+  function currentPickerScope() {
+    return service ? {relay: service.relay, identity: service.identity, generation: service.generation,
+      instanceId: service.instanceId, roomId: service.selectedRoomId, rootId: rootId} : null
+  }
+  function pickerScopeMatches(scope) {
+    var now = currentPickerScope()
+    return !!scope && !!now && ["relay", "identity", "generation", "instanceId", "roomId", "rootId"].every(function(key) {
+      return scope[key] === now[key]
+    })
   }
   readonly property alias field: area
   readonly property bool active: !!service && service.replyRootId === rootId
@@ -254,9 +266,18 @@ ColumnLayout {
       nameFilters: ["All files (*)", "Images (*.png *.jpg *.jpeg *.gif *.webp)"]
       enabled: !!root.service && root.service.attachmentsAvailable
       onChosen: function(path) {
+        var scope = root.attachPickerScope
+        root.attachPickerScope = null
+        if (!root.pickerScopeMatches(scope)) {
+          attachChooser.problem = "The room or connection changed while the chooser was open. Choose the file again."
+          return
+        }
         attachPath.text = path
-        root.attach()
+        root.attach(path, true)
       }
+      onOpened: root.attachPickerScope = root.currentPickerScope()
+      onCanceled: root.attachPickerScope = null
+      onRefused: root.attachPickerScope = null
     }
   }
   Text {
