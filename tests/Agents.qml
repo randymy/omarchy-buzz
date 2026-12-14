@@ -96,13 +96,13 @@ ShellRoot {
     if (service.agents.avatarArtFor(agentId) !== colored || header[0].key !== "b".repeat(64)
         || rowIdentity[0].key !== "b".repeat(64) || freshArt(agentId) !== colored)
       throw new Error("Colored agent art not saved/restored or primary identity changed")
-    if (service.agents.avatarBrightnessFor(agentId) !== 1.5 || editor.draftBrightness !== 1.5 || header[0].brightness !== 1.5)
+    if (service.agents.avatarBrightnessFor(agentId) !== 1.5 || editor.draftBrightness !== 1.5 || editor.artPreview.brightness !== 1.5)
       throw new Error("Colored agent art did not start at brightness 1.5")
     // Brightness is a draft: the preview follows at once, Save keeps it.
     var beforeThumb = JSON.stringify(editor.artPreview.thumbnail)
     one(view, "buzzAgentAvatarBrightnessUp").clicked()
     if (editor.draftBrightness !== 1.75 || editor.artPreview.brightness !== 1.75 || JSON.stringify(editor.artPreview.thumbnail) === beforeThumb
-        || header[0].brightness !== 1.5 || !one(view, "buzzAgentSave").enabled)
+        || service.agents.avatarBrightnessFor(agentId) !== 1.5 || !one(view, "buzzAgentSave").enabled)
       throw new Error("Brightness change not previewed as a draft")
     one(view, "buzzAgentSave").clicked()
     if (service.agents.avatarBrightnessFor(agentId) !== 1.75

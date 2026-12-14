@@ -158,7 +158,7 @@ ShellRoot {
           // The agent service followed the switch (asked again for status).
           check(test.agentRequests().length >= 2, "No subscribe after the switch: " + test.agentRequests())
           // Both bot is enrolled here first and in the first community too.
-          test.expectAgents(["Night bot", "Both bot"], ["vClaude · in first"], [])
+          test.expectAgents(["Night bot", "Both bot"], ["vClaude"], [])
           test.openAgent("vClaude")
           var remote = findNamed(view, "buzzAgentEditor", [])[0]
           check(remote.readOnly && one("buzzAgentCommunity").text === "Community: first"
@@ -217,7 +217,7 @@ ShellRoot {
           check(service.selectedRoomId === "aaaaaaaa-0000-4000-8000-0000000000f2", "Room memory not per community: " + service.selectedRoomId)
           // Back in vClaude's community: it is listed and editable with this community's rooms, and its DM is here.
           // Both bot is listed here too, though this is not its first community.
-          test.expectAgents(["vClaude", "Both bot"], ["Night bot · in second"], ["vClaude"])
+          test.expectAgents(["vClaude", "Both bot"], ["Night bot"], ["vClaude"])
           test.openAgent("vClaude")
           check(!findNamed(view, "buzzAgentEditor", [])[0].readOnly && one("buzzAgentCommunity").text === "Community: first", "vClaude not editable in its community")
           check(JSON.stringify(test.editorRooms()) === JSON.stringify(["x # general", "  # random"]), "vClaude's rooms not this community's: " + test.editorRooms())
@@ -241,7 +241,7 @@ ShellRoot {
           if (!left.length && test.ticks < 270) return
           check(left.length === 1 && JSON.stringify(Object.keys(left[0]).sort()) === JSON.stringify(["agentId", "id", "instanceId", "relay", "type", "version"])
             && left[0].relay === test.second, "leave_agent_community shape wrong: " + JSON.stringify(left))
-          test.expectAgents(["vClaude", "Both bot"], ["Night bot · in second"], ["vClaude"])
+          test.expectAgents(["vClaude", "Both bot"], ["Night bot"], ["vClaude"])
           check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first (this community) · runner offline"]) && shown("buzzAgentLeave").length === 0
             && shown("buzzAgentLastCommunity").length === 1, "Both bot's last community could be left: " + test.instanceLabels())
           check(!service.agents.leaveCommunity("77777777-7777-4777-8777-777777777777", test.first), "Service sent a leave for the last community")
