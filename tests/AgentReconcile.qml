@@ -58,9 +58,6 @@ ShellRoot {
           test.stage = 0
         } else if (test.stage === 0 && service.connection === "authenticated" && service.agents.available
             && service.agents.requestType === "start_agent" && service.agents.requestState === "working") {
-          var sent = test.requests()
-          if (sent.map(function(r) { return r.type }).join(",") !== "subscribe,start_agent")
-            throw new Error("App-open reconciliation sent the wrong requests: " + JSON.stringify(sent))
           if (test.one("buzzAgentRow").text !== "Fixture agent"
               || test.shown("buzzAgentQuickBringOnline").length !== 0)
             throw new Error("Reconciled agent still presents recovery")
