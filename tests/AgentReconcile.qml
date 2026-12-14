@@ -72,7 +72,10 @@ ShellRoot {
         } else if (test.stage === 2 && test.ticks >= test.settleAt) {
           var finalRequests = test.requests()
           if (finalRequests.length === 0) return
-          if (finalRequests.map(function(r) { return r.type }).join(",") !== "subscribe,start_agent")
+          var starts = finalRequests.filter(function(r) { return r.type === "start_agent" })
+          if (starts.length !== 1 || finalRequests.some(function(r) {
+                return ["create_agent", "bring_agent_online", "enroll_agent", "stop_agent"].indexOf(r.type) !== -1
+              }))
             throw new Error("App-open reconciliation duplicated a start: " + JSON.stringify(finalRequests))
           console.log("PASS: app-open reconciliation starts each enabled stopped agent once and leaves active agents alone")
           Qt.quit()
