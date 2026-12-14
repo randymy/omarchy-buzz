@@ -351,6 +351,7 @@ FocusScope {
     }
     function submit() { if (canSubmit) service.joinCommunity(communityField.text) }
     Component.onCompleted: applySuggestedValue()
+    onSuggestedValueChanged: applySuggestedValue()
     Connections {
       target: joinForm.service
       function onRelayChanged() { joinForm.applySuggestedValue() }
