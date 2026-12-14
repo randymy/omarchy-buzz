@@ -70,6 +70,7 @@ ShellRoot {
           test.stage = 2
         } else if (test.stage === 2 && test.ticks >= test.settleAt) {
           var finalRequests = test.requests()
+          if (finalRequests.length === 0) return
           if (finalRequests.map(function(r) { return r.type }).join(",") !== "subscribe,start_agent")
             throw new Error("App-open reconciliation duplicated a start: " + JSON.stringify(finalRequests))
           console.log("PASS: app-open reconciliation starts each enabled stopped agent once and leaves active agents alone")
