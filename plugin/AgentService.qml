@@ -263,6 +263,21 @@ Item {
     var shown = instance || currentInstance(entry)
     return ({active: "runner online", inactive: "runner offline", failed: "runner offline · failed", unknown: "runner status unknown"})[shown ? shown.state : entry.unit] || "runner status unknown"
   }
+  // Compact state used by the primary agent list. Keep the existing statusWord
+  // for diagnostics and compatibility, but never render it beside an agent's
+  // name in the redesigned list.
+  function statusIconState(entry, instance) {
+    if (!entry) return "unknown"
+    if (!entry.enrolled) return "unenrolled"
+    var shown = instance || currentInstance(entry)
+    var state = shown ? shown.state : entry.unit
+    return ({active: "ready", inactive: "stopped", failed: "attention", unknown: "unknown"})[state] || "unknown"
+  }
+  function statusIconLabel(entry, instance) {
+    return ({ready: "Ready", starting: "Starting", stopped: "Stopped", unenrolled: "Enroll",
+      attention: "Needs attention", disconnected: "Relay unavailable", unknown: "Status unknown"})[
+        statusIconState(entry, instance)] || "Status unknown"
+  }
   function categorySentence(category) {
     return ({
       agent_invalid: "The agent service refused these settings.",

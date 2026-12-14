@@ -1575,21 +1575,25 @@ FocusScope {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Style.space(4)
-                BuzzAvatar {
+                GraphicalIdentity {
+                  objectName: "buzzAgentIdentityMark"
                   key: root.agentService.avatarKey(modelData)
                   name: modelData.name
-                  art: root.agentService.avatarArtFor(modelData.id)
-                  brightness: root.agentService.avatarBrightnessFor(modelData.id)
-                  pixelSize: root.sidebarAvatarSize
+                  size: root.sidebarAvatarSize
+                }
+                AgentStatusIcon {
+                  status: root.agentService.statusIconState(modelData)
+                  label: root.agentService.statusIconLabel(modelData)
+                  size: root.sidebarAvatarSize * 0.72
                 }
                 Ui.Button {
                   objectName: "buzzAgentRow"
                   readonly property string agentId: modelData.id
                   Layout.fillWidth: true
                   clip: true
-                  // Status in the row, harness in the tooltip: the sidebar is too narrow for both.
-                  text: modelData.name + " · " + root.agentService.statusWord(modelData)
-                  tooltipText: modelData.name + " · " + root.agentService.harnessLabel(modelData.harness) + " · " + root.agentService.statusWord(modelData)
+                  text: modelData.name
+                  tooltipText: modelData.name + " · " + root.agentService.harnessLabel(modelData.harness)
+                    + " · " + root.agentService.statusIconLabel(modelData)
                   leftAlign: true
                   focusable: true
                   selected: root.agentEditorShown && root.agentEditorId === modelData.id
@@ -1602,9 +1606,10 @@ FocusScope {
                     var instance = root.agentService.currentInstance(modelData)
                     return !!instance && instance.state !== "active"
                   }
-                  text: "Bring online"
-                  tooltipText: "Enroll or re-enroll this agent, then start its runner"
+                  text: "↗"
+                  tooltipText: "Enroll or start " + modelData.name
                   fontSize: Style.font.caption
+                  horizontalPadding: Style.space(4)
                   focusable: true
                   enabled: root.agentService.canMutate && !root.agentService.bundleStale(modelData.harness)
                   opacity: enabled ? 1 : 0.5
@@ -1645,19 +1650,23 @@ FocusScope {
                 Layout.fillWidth: true
                 spacing: Style.space(4)
                 opacity: 0.55
-                BuzzAvatar {
+                GraphicalIdentity {
+                  objectName: "buzzAgentIdentityMark"
                   key: root.agentService.avatarKey(modelData)
                   name: modelData.name
-                  art: root.agentService.avatarArtFor(modelData.id)
-                  brightness: root.agentService.avatarBrightnessFor(modelData.id)
-                  pixelSize: root.sidebarAvatarSize
+                  size: root.sidebarAvatarSize
+                }
+                AgentStatusIcon {
+                  status: root.agentService.statusIconState(modelData)
+                  label: root.agentService.statusIconLabel(modelData)
+                  size: root.sidebarAvatarSize * 0.72
                 }
                 Ui.Button {
                   objectName: "buzzAgentOtherRow"
                   readonly property string agentId: modelData.id
                   Layout.fillWidth: true
                   clip: true
-                  text: modelData.name + " · in " + root.agentService.communityNames(modelData)
+                  text: modelData.name
                   tooltipText: modelData.name + " · enrolled in " + root.agentService.communityNames(modelData)
                     + (root.agentService.canAddToCurrent(modelData) ? " · open it to add it here" : " · switch to that community to manage it")
                   fontSize: Style.font.caption

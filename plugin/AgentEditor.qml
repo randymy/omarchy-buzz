@@ -222,11 +222,11 @@ ColumnLayout {
   RowLayout {
     Layout.fillWidth: true
     spacing: Style.space(8)
-    BuzzAvatar {
+    GraphicalIdentity {
+      objectName: "buzzAgentIdentityMark"
       key: root.agents && root.entry ? root.agents.avatarKey(root.entry) : ""
       name: root.creating ? "New agent" : root.entry ? root.entry.name : ""
-      art: root.agents && root.entry ? root.agents.avatarArtFor(root.agentId) : ""
-      brightness: root.agents && root.entry ? root.agents.avatarBrightnessFor(root.agentId) : 0
+      size: Style.font.body * 1.8
     }
     Text {
       objectName: "buzzAgentTitle"
@@ -239,9 +239,11 @@ ColumnLayout {
       font.pixelSize: Style.font.body * 1.15
       font.bold: true
     }
-    Caption {
-      text: root.entry ? root.agents.statusWord(root.entry) + " · " + root.agents.harnessLabel(root.entry.harness)
-        + ((root.instance || root.entry).published ? " · published" : "") : "Not saved"
+    AgentStatusIcon {
+      visible: !!root.entry
+      status: root.agents ? root.agents.statusIconState(root.entry, root.instance) : "unknown"
+      label: root.agents ? root.agents.statusIconLabel(root.entry, root.instance) : "Status unknown"
+      size: Style.font.body
     }
   }
   Caption {
@@ -323,7 +325,7 @@ ColumnLayout {
               readonly property string relay: modelData.relay
               visible: !instanceRow.here && modelData.state !== "active"
                 && (!modelData.published || ["failed", "unknown"].indexOf(modelData.state) !== -1)
-              text: "Bring online"
+              text: "Enroll and start"
               tooltipText: "Enroll or re-enroll this community, then start the runner"
               fontSize: Style.font.caption
               focusable: true
@@ -798,7 +800,7 @@ ColumnLayout {
     Ui.Button {
       objectName: "buzzAgentEnroll"
       visible: !!root.entry && !root.entry.enrolled && !root.readOnly
-      text: "Bring online"
+      text: "Enroll and start"
       tooltipText: "Enroll this agent, publish it to its rooms, and start its runner"
       fontSize: Style.font.caption
       focusable: true
@@ -822,7 +824,7 @@ ColumnLayout {
       visible: !!root.entry && !!root.instance && !root.readOnly && root.entry.enrolled
         && root.instance.state !== "active"
         && (!root.instance.published || ["failed", "unknown"].indexOf(root.instance.state) !== -1)
-      text: "Bring online"
+      text: "Enroll and start"
       tooltipText: root.bundleStale ? "Harness bundle needs a refresh" : "Enroll or re-enroll this agent, then start its runner"
       fontSize: Style.font.caption
       focusable: true
