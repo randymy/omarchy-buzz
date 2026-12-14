@@ -13,7 +13,7 @@ use nostr::{
     EventBuilder, JsonUtil, Keys, Tag,
 };
 use reqwest::{
-    header::{HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE},
+    header::{HeaderValue, ACCEPT, CONTENT_TYPE},
     redirect::Policy,
     Client, StatusCode,
 };
@@ -270,7 +270,7 @@ async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &
         });
     }
     let body = bounded_body(response).await?;
-    let response: SessionResponse =
+    let response: ExchangeResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
     if response.session_token.trim().is_empty() || response.expires_at.trim().is_empty() {
         return Err("federated_identity_rejected");
@@ -297,7 +297,7 @@ async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'st
         });
     }
     let body = bounded_body(response).await?;
-    let response: ExchangeResponse =
+    let response: SessionResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
     Ok(response.expires_at)
 }
@@ -317,12 +317,12 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .port();
     let secret = URL_SAFE_NO_PAD.encode(Uuid::new_v4().into_bytes());
     let challenge = URL_SAFE_NO_PAD.encode(sha256::Hash::hash(secret.as_bytes()).to_byte_array());
-    let callback = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
+    let callback_url = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
     let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/login/start"))
         .map_err(|_| "federated_identity_unavailable")?;
     login
         .query_pairs_mut()
-        .append_pair("return_to", &callback)
+        .append_pair("return_to", &callback_url)
         .append_pair("handoff_challenge", &challenge)
         .append_pair("handoff_challenge_method", "S256");
     crate::links::open_browser(login.as_str())?;
