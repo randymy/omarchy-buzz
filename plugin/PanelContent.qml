@@ -333,6 +333,7 @@ FocusScope {
     property string buttonName: "buzzCommunityJoin"
     property string statusName: "buzzCommunityJoinStatus"
     property bool suggestDefault: false
+    property string appliedSuggestion: ""
     property alias field: communityField
     // Older helpers (no `communities`) take a relay address in first setup.
     readonly property bool legacy: !!service && !service.communitiesSupported && !service.sampleMode
@@ -341,7 +342,12 @@ FocusScope {
     readonly property string suggestedValue: service && service.relay !== "" ? service.relay
       : service && legacy ? service.defaultCommunityRelay : service ? service.defaultCommunityUrl : ""
     function applySuggestedValue() {
-      if (suggestDefault && communityField.text.trim() === "" && suggestedValue !== "") communityField.text = suggestedValue
+      if (!suggestDefault || suggestedValue === "") return
+      var current = communityField.text.trim()
+      if (current === "" || current === appliedSuggestion) {
+        communityField.text = suggestedValue
+        appliedSuggestion = suggestedValue
+      }
     }
     function submit() { if (canSubmit) service.joinCommunity(communityField.text) }
     Component.onCompleted: applySuggestedValue()
