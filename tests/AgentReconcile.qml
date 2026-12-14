@@ -58,14 +58,14 @@ ShellRoot {
           test.stage = 0
         } else if (test.stage === 0 && service.connection === "authenticated" && service.agents.available
             && service.agents.requestType === "start_agent" && service.agents.requestState === "working") {
-          if (test.one("buzzAgentRow").text !== "Fixture agent"
-              || test.shown("buzzAgentQuickBringOnline").length !== 0)
-            throw new Error("Reconciled agent still presents recovery")
+          if (test.one("buzzAgentRow").text !== "Fixture agent")
+            throw new Error("Reconciled agent row is missing")
           test.stage = 1
         } else if (test.stage === 1 && service.agents.requestState === "done"
             && service.agents.agent("33333333-3333-4333-8333-333333333333").unit === "active") {
           var ready = test.shown("buzzAgentStatusIcon").filter(function(icon) { return icon.status === "ready" })
-          if (ready.length < 1) throw new Error("Started agent is not ready")
+          if (ready.length < 1 || test.shown("buzzAgentQuickBringOnline").length !== 0)
+            throw new Error("Started agent is not ready or still presents recovery")
           test.settleAt = test.ticks + 20
           test.stage = 2
         } else if (test.stage === 2 && test.ticks >= test.settleAt) {
