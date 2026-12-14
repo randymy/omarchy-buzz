@@ -627,15 +627,17 @@ ShellRoot {
           if (test.shown(view, "buzzAgentRestartNote").length) throw new Error("Restart note shown without a change")
           var sent = test.requests()
           if (sent.map(function(r) { return r.type }).join(",")
-              !== "subscribe,create_agent,create_agent,update_agent,refresh_bundle,update_agent,probe_model,probe_model,start_agent") return
+              !== "subscribe,create_agent,create_agent,bring_agent_online,update_agent,refresh_bundle,update_agent,probe_model,probe_model,start_agent") return
           var created = sent[2].fields
           if (JSON.stringify(created) !== JSON.stringify({name: "Created agent", description: "", instructions: "", harness: "claude-code",
-              model: "sonnet", rooms: [test.roomB], respondTo: "owner-only", workspace: "", answersDms: false, startAtLogin: false, acpCommand: "buzz-acp"})
-              || sent[1].id === sent[2].id || JSON.stringify(sent[3].fields) !== JSON.stringify({answersDms: true})
-              || sent[4].harness !== "codex" || Object.keys(sent[4]).sort().join(",") !== "harness,id,instanceId,type,version"
-              || JSON.stringify(sent[5].fields) !== JSON.stringify({model: "gpt-5.5"})
-              || sent[6].agentId !== test.agentId || Object.keys(sent[6]).sort().join(",") !== "agentId,id,instanceId,type,version"
-              || sent[8].agentId !== test.agentId)
+              model: "sonnet", rooms: [test.roomB], respondTo: "owner-only", workspace: "", answersDms: false, startAtLogin: true, acpCommand: "buzz-acp"})
+              || sent[1].id === sent[2].id || sent[3].agentId !== test.createdId
+              || Object.keys(sent[3]).sort().join(",") !== "agentId,id,instanceId,relay,type,version"
+              || JSON.stringify(sent[4].fields) !== JSON.stringify({answersDms: true})
+              || sent[5].harness !== "codex" || Object.keys(sent[5]).sort().join(",") !== "harness,id,instanceId,type,version"
+              || JSON.stringify(sent[6].fields) !== JSON.stringify({model: "gpt-5.5"})
+              || sent[7].agentId !== test.agentId || Object.keys(sent[7]).sort().join(",") !== "agentId,id,instanceId,type,version"
+              || sent[9].agentId !== test.agentId)
             throw new Error("Create or start request fields wrong: " + JSON.stringify(sent))
           test.one(view, "buzzAgentStop").clicked()
           test.stage = 4
