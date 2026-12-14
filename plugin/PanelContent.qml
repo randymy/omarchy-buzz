@@ -2924,6 +2924,13 @@ FocusScope {
           visible: !root.connected
           Layout.fillWidth: true
           spacing: Style.space(8)
+          OnboardingHero {
+            objectName: "buzzSetupHero"
+            title: "Set up Buzz"
+            subtitle: "Connect a community, then create an Omarchy runner for your rooms."
+            stepLabel: "Step 1 of 3"
+            progress: 1
+          }
           // First setup in Desktop's order: Join an existing community, or
           // Create a new community (at buzz.xyz), with the same components as
           // the views opened from the account menu.
@@ -3084,6 +3091,13 @@ FocusScope {
           ColumnLayout {
             width: welcomeScroll.availableWidth
             spacing: Style.space(8)
+            OnboardingHero {
+              objectName: "buzzWelcomeHero"
+              title: "Your community is ready"
+              subtitle: "Choose a room to start chatting, then create an Omarchy runner when you are ready."
+              stepLabel: "Step 2 of 3"
+              progress: 2
+            }
             Text {
               objectName: "buzzWelcomeTitle"
               Layout.fillWidth: true
