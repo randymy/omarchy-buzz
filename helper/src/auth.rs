@@ -2866,6 +2866,24 @@ async fn connect_and_observe(
     setup: &crate::setup::Setup,
 ) -> bool {
     update(tx, "connecting", backoff.retrying());
+    // Hosted Buzz relays can require a federated-identity assertion before
+    // the WebSocket upgrade. The helper currently has no hosted Buzz account
+    // sign-in or assertion issuer, so retrying this permanent incompatibility
+    // only produces a reconnect loop and hides the actionable explanation.
+    if crate::catalog::relay_profile(relay)
+        .await
+        .is_ok_and(|profile| profile.federated_identity_required)
+    {
+        return wait_after_failure(
+            "relay_federated_identity_required",
+            backoff,
+            retry,
+            tx,
+            setup,
+            Some((relay, keys)),
+        )
+        .await;
+    }
     let mut conn = match connect_identity(relay, keys).await {
         Ok(connection) => connection,
         Err(error) => {

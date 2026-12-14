@@ -343,6 +343,30 @@ start_agent. It never exposes an arbitrary command field.
 Gemini should use a fixed verified launcher, not screen scraping or a prompt
 wrapper. See [Gemini ACP mode](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/acp-mode.md).
 
+### Phase D
+
+- Hosted Buzz community compatibility through the relay's federated-identity
+  (NIP-FI) sign-in flow.
+
+The helper currently supports ordinary NIP-42 relay authentication, but hosted
+Buzz communities may require a short-lived federated-identity assertion before
+the WebSocket upgrade. Until the plugin has a reviewed browser/account handoff
+for obtaining and refreshing that assertion, it must detect the relay's public
+requirement and stop retrying with a clear recovery state. It must not present
+the condition as a network outage or ask users to recreate their Buzz identity.
+
+Acceptance for the full phase:
+
+- onboarding can open the hosted sign-in flow without exposing account tokens to
+  QML, the helper command line, logs or relay messages;
+- the helper sends the assertion only to the intended relay origin and refreshes
+  it before expiry;
+- reconnect, community switching, invite claims, media and agent enrollment
+  preserve the same origin and identity binding;
+- expired, missing and rejected assertions have distinct, actionable states;
+- a hosted community works from the Omarchy plugin without requiring users to
+  switch to Buzz Desktop.
+
 The UI should answer “what drives this agent?” with the harness card and “where
 does it run?” with the Omarchy runner icon/details. Do not present “Local” as a
 harness.

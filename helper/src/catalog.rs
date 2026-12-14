@@ -135,14 +135,17 @@ pub async fn relay_info(
 
 /// What `communities` reads from a relay's NIP-11 document besides its
 /// signer: the self-asserted `name` (an untrusted label, sanitized and bounded
-/// like a profile name; display hint only) and whether `supported_nips` lists
-/// 43 (relay membership, so leaving needs a NIP-43 leave request). Icons are
-/// never read.
+/// like a profile name; display hint only), whether `supported_nips` lists 43
+/// (relay membership, so leaving needs a NIP-43 leave request), and whether
+/// the relay advertises a NIP-FI assertion requirement. Icons are never read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RelayProfile {
     pub signer: PublicKey,
     pub name: Option<String>,
     pub membership: bool,
+    /// The relay requires a federated-identity assertion at WebSocket upgrade.
+    /// The Omarchy helper does not currently own a hosted Buzz account flow.
+    pub federated_identity_required: bool,
 }
 pub(crate) fn info_profile(
     bytes: &[u8],
@@ -160,10 +163,15 @@ pub(crate) fn info_profile(
         .get("supported_nips")
         .and_then(|v| v.as_array())
         .is_some_and(|nips| nips.iter().any(|n| n.as_u64() == Some(43)));
+    let federated_identity_required = doc
+        .get("requires_nip_fi")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(false);
     Ok(RelayProfile {
         signer,
         name,
         membership,
+        federated_identity_required,
     })
 }
 /// `relay_signer` with the profile fields `communities` shows and needs.

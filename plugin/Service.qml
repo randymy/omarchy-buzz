@@ -893,7 +893,7 @@ Item {
       + (historyOlderState === "unavailable" && !olderLoading ? " · older messages could not be loaded" : "") : ({request_busy: "Helper busy · refresh again", history_timeout: "History request timed out", history_invalid: "History response could not be validated", history_access_denied: "History unavailable for this room"})[historyCategory] || "History not available yet"
   readonly property string barLabel: sampleMode ? "TEST" : category === "clock_skew" && connection !== "authenticated" ? "Clock" : reconnecting ? "Reconnecting" : ({unconfigured: "Setup", connecting: "Connecting", authenticated: "Connected", identity_locked: "Locked", disconnected: "Offline", unavailable: "Error"})[connection] || "Error"
   readonly property string barSymbol: sampleMode ? "T" : category === "clock_skew" && connection !== "authenticated" ? "!" : reconnecting ? "…" : ({unconfigured: "?", connecting: "…", authenticated: "✓", identity_locked: "!", disconnected: "○", unavailable: "!"})[connection] || "!"
-  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
+  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : category === "relay_federated_identity_required" ? "Hosted sign-in required" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
     unconfigured: "Setup required", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
       : noRoomsJoined && selectedRoom === null ? "Authenticated · no rooms joined yet" : "Authenticated · history unavailable",
     identity_locked: "Identity locked", disconnected: "Disconnected", unavailable: "Helper unavailable"
@@ -912,6 +912,8 @@ Item {
     ? "Check your local helper configuration, then Retry. Credentials do not belong in that file."
     : category === "relay_resource_limit"
     ? "The relay sent more than this client accepts before sign-in finished (oversized or too many messages), so the connection was closed. The helper keeps retrying on its own; if it keeps happening, the relay may be misbehaving."
+    : category === "relay_federated_identity_required"
+    ? "This hosted community requires Buzz account sign-in that the Omarchy plugin does not support yet. Open this community in Buzz Desktop, or use an Omarchy relay without hosted identity enforcement."
     : category === "clock_skew" && connection !== "authenticated"
     ? "This computer's clock disagrees with the relay's, so the relay refuses its sign-in. This often happens after the machine was suspended. On Omarchy run sudo systemctl restart systemd-timesyncd (or check timedatectl), then Retry. The helper keeps trying for a short while on its own."
     : (connection === "identity_locked" || category === "identity_access_pending")
@@ -3207,7 +3209,7 @@ Item {
     }
     var state = frame.status
     var states = ["unconfigured", "connecting", "authenticated", "identity_locked", "disconnected", "unavailable"]
-    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "config_unavailable", "invalid_config"]
+    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "config_unavailable", "invalid_config"]
     if (states.indexOf(state.connection) === -1
         || (state.category !== null && categories.indexOf(state.category) === -1)
         || !validClockSkew(state.clockSkewSeconds)

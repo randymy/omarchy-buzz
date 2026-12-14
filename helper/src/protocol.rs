@@ -1386,7 +1386,7 @@ pub struct CommunitiesView {
 /// refuses a frame with any other one, so a new entry needs a panel update.
 /// `clock_skew` is a rejected authentication with a clock offset of at least
 /// `clock::THRESHOLD` seconds.
-pub const CONNECTION_CATEGORIES: [&str; 13] = [
+pub const CONNECTION_CATEGORIES: [&str; 14] = [
     "identity_access_pending",
     "identity_missing",
     "identity_locked",
@@ -1398,6 +1398,7 @@ pub const CONNECTION_CATEGORIES: [&str; 13] = [
     "relay_unavailable",
     "relay_resource_limit",
     "relay_protocol_error",
+    "relay_federated_identity_required",
     "config_unavailable",
     "invalid_config",
 ];
