@@ -11,7 +11,7 @@ buzz-sdk = { git = "https://github.com/block/buzz", rev = "781d39510cf23cfe224e8
 # PR block/buzz#7976 (bounded frames, replay queue and deadlines); see
 # helper/WS_UPSTREAM.md. Its manifest and dependency versions equal the
 # pinned upstream's; only the client source differs.
-buzz-ws-client = { git = "https://github.com/randymy/buzz", rev = "3388fa95365370d26be2f88f84dca5c876d0a9ba" }
+buzz-ws-client = { git = "https://github.com/randymy/buzz", rev = "9a008ed583e6cf808991463e3fd926d1091c05be" }
 nostr = { version = "0.44", features = ["nip44", "nip98"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "io-std", "signal"] }
 serde = { version = "1", features = ["derive"] }
