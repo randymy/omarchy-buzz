@@ -2936,9 +2936,6 @@ FocusScope {
           OnboardingHero {
             objectName: "buzzSetupHero"
             title: "Set up Buzz"
-            subtitle: "Connect a community, then create an Omarchy runner for your rooms."
-            stepLabel: "Step 1 of 3"
-            progress: 1
           }
           // First setup in Desktop's order: Join an existing community, or
           // Create a new community (at buzz.xyz), with the same components as
@@ -2965,6 +2962,7 @@ FocusScope {
           Text {
             objectName: "buzzSetupInstructions"
             Layout.fillWidth: true
+            visible: !root.service || !root.service.setupAssistAvailable
             text: root.service ? root.service.setupInstructions : "Enable the plugin and reopen this panel."
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
@@ -3102,10 +3100,7 @@ FocusScope {
             spacing: Style.space(8)
             OnboardingHero {
               objectName: "buzzWelcomeHero"
-              title: "Your community is ready"
-              subtitle: "Choose a room to start chatting, then create an Omarchy runner when you are ready."
-              stepLabel: "Step 2 of 3"
-              progress: 2
+              title: root.welcomeName
             }
             Text {
               objectName: "buzzWelcomeTitle"
@@ -3131,16 +3126,6 @@ FocusScope {
               opacity: 0.6
               font.family: Style.font.family
               font.pixelSize: Style.font.caption
-            }
-            Text {
-              objectName: "buzzWelcomeLead"
-              Layout.fillWidth: true
-              text: "Pick a room to get started."
-              textFormat: Text.PlainText
-              wrapMode: Text.WordWrap
-              color: Commons.Color.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.body
             }
             JoinCommunity {
               objectName: "buzzWelcomeRooms"

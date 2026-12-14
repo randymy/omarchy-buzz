@@ -81,6 +81,7 @@ Rectangle {
 
     Row {
       Layout.fillWidth: true
+      visible: root.stepLabel !== ""
       spacing: Style.space(4)
       Repeater {
         model: Math.max(0, root.total)
