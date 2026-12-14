@@ -78,7 +78,7 @@ def agents_service():
     agents = [{"id": AGENT, "name": "Fixture agent", "description": "Synthetic persona", "instructions": "Answer briefly.",
                "harness": "codex", "model": "", "acpCommand": "buzz-acp", "rooms": [ROOM_A], "respondTo": "owner-only",
                "workspace": "/home/fixture/.local/state/omarchy-buzz-room-workspaces/" + AGENT, "identity": "b" * 64,
-               "enrolled": True, "unit": "inactive", "startAtLogin": False, "answersDms": False, "published": True, "lastError": None,
+               "enrolled": True, "unit": "inactive", "startAtLogin": os.environ.get("BUZZ_RECONCILE_TEST") == "1", "answersDms": False, "published": True, "lastError": None,
                "relay": RELAY, "community": "Fixture"},
               {"id": REMOTE, "name": "Remote agent", "description": "", "instructions": "",
                "harness": "codex", "model": "", "acpCommand": "buzz-acp", "rooms": [REMOTE_ROOM], "respondTo": "owner-only",
