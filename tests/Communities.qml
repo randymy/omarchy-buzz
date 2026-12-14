@@ -17,6 +17,7 @@ ShellRoot {
   readonly property string first: "wss://first.example/"
   readonly property string second: "wss://second.example/"
   readonly property string third: "wss://third.example/"
+  readonly property string omarchyCommunity: "https://omarchy-plugin.communities.buzz.xyz"
   readonly property string code: "v2.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
   readonly property string placeholder: "https://community.example.com or paste an invite link"
   Buzz.Service {
@@ -94,8 +95,8 @@ ShellRoot {
           check(service.setupProvider === "join" && one("buzzSetupJoinOption").selected && !one("buzzSetupCreateOption").selected, "Join is not the default")
           check(one("buzzSetupJoinDescription").text === "Use the community URL or invite link you received.", "Join description wrong")
           var field = one("buzzSetupRelayUrl")
-          check(field.placeholderText === test.placeholder, "Placeholder wrong: " + field.placeholderText)
-          check(one("buzzSetupRelay").text === "Join community" && !one("buzzSetupRelay").enabled, "Join enabled while empty")
+          check(field.text === test.omarchyCommunity && field.placeholderText === test.placeholder, "Omarchy community was not prefilled")
+          check(one("buzzSetupRelay").text === "Join community" && one("buzzSetupRelay").enabled, "Default community is not ready to join")
           check(shown("buzzCreateIdentity").length === 0, "Identity offered before a community")
           // Create a new community: the buzz.xyz step, then the same join field.
           click("buzzSetupCreateOption")

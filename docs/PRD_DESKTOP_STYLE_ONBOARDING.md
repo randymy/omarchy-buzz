@@ -131,6 +131,10 @@ replacing the current card rather than adding explanatory panels.
 
 ### 7.1 Start
 
+Pre-fill the join destination with the Omarchy community
+`https://omarchy-plugin.communities.buzz.xyz`. The user can submit it
+immediately or replace it with an invite link or another relay.
+
 Show two large choices:
 
 - **Buzz Official**

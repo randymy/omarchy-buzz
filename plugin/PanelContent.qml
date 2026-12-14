@@ -332,12 +332,24 @@ FocusScope {
     property string fieldName: "buzzCommunityInput"
     property string buttonName: "buzzCommunityJoin"
     property string statusName: "buzzCommunityJoinStatus"
+    property bool suggestDefault: false
     property alias field: communityField
     // Older helpers (no `communities`) take a relay address in first setup.
     readonly property bool legacy: !!service && !service.communitiesSupported && !service.sampleMode
     readonly property bool canSubmit: !!service && communityField.text.trim() !== ""
       && (legacy ? service.setupAssistAvailable && service.setupState !== "sending" : service.canJoinCommunity)
+    readonly property string suggestedValue: service && service.relay !== "" ? service.relay
+      : service && legacy ? service.defaultCommunityRelay : service ? service.defaultCommunityUrl : ""
+    function applySuggestedValue() {
+      if (suggestDefault && communityField.text.trim() === "" && suggestedValue !== "") communityField.text = suggestedValue
+    }
     function submit() { if (canSubmit) service.joinCommunity(communityField.text) }
+    Component.onCompleted: applySuggestedValue()
+    Connections {
+      target: joinForm.service
+      function onRelayChanged() { joinForm.applySuggestedValue() }
+      function onSetupAssistAvailableChanged() { joinForm.applySuggestedValue() }
+    }
     Layout.fillWidth: true
     spacing: Style.space(4)
     Text {
@@ -2988,7 +3000,7 @@ FocusScope {
               fieldName: "buzzSetupRelayUrl"
               buttonName: "buzzSetupRelay"
               statusName: "buzzSetupJoinStatus"
-              Component.onCompleted: if (root.service && root.service.relay) field.text = root.service.relay
+              suggestDefault: true
             }
           }
           CommunityCreateSteps {

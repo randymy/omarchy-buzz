@@ -900,6 +900,8 @@ Item {
   })[connection] || "Unavailable"
   // Desktop's join wording (`AddCommunityDialog.tsx`), and the honest create
   // step: a third-party client cannot create a hosted community itself.
+  readonly property string defaultCommunityUrl: "https://omarchy-plugin.communities.buzz.xyz"
+  readonly property string defaultCommunityRelay: "wss://omarchy-plugin.communities.buzz.xyz"
   readonly property string joinCommunityDescription: "Use the community URL or invite link you received."
   readonly property string createCommunityDescription: "New Buzz communities are created at buzz.xyz, in your browser; this panel cannot create one itself. Once yours exists, paste its URL or invite link here to join it."
   readonly property string providerInstructions: setupProvider === "create" ? createCommunityDescription

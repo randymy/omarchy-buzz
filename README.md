@@ -5,14 +5,15 @@
 This is Buzz chat for Omarchy: a bar widget and a panel that let you read and
 send messages in your Buzz rooms, follow threads in a side panel, direct-message
 people, and run an AI agent that answers in a room — all native, no browser.
-It is a development preview: it works day to day, but rough edges remain and
-new-account setup happens only partly inside the plugin. The setup panel can
-save your relay address and create a new Buzz identity on this device (or you
-can enroll an identity you already have in a terminal). Joining now happens in
-the panel too: paste an invitation link or code, read and accept the
-community's terms, and you are in; once connected, the panel lists the open
-rooms you can join with one click, no approval needed, and each room has a
-Leave button. An agent can also be set to answer your direct messages. Files
+It is a development preview: it works day to day, but rough edges remain. New
+users are guided to the Omarchy community at
+`https://omarchy-plugin.communities.buzz.xyz`, while custom relay URLs and
+invite links remain available. The setup panel can save your relay address and
+create a new Buzz identity on this device (or you can enroll an identity you
+already have in a terminal). Joining now happens in the panel too: paste an
+invitation link or code, read and accept the community's terms, and you are in;
+once connected, the panel lists the open rooms you can join with one click, no
+approval needed, and each room has a Leave button. An agent can also be set to answer your direct messages. Files
 to attach to a message, and the art for your avatar, are picked with your
 desktop's file dialog (**Browse…**), or you can type the file's path. Settings →
 Avatar also has a gallery of 140 built-in ASCII avatars in ten categories
