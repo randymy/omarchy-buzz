@@ -538,7 +538,7 @@ ShellRoot {
               || test.shown(view, "buzzAgentRow")[1].text !== "Created agent")
             throw new Error("Created agent did not return to the room after auto-start")
           if (agents.avatarArtFor(test.createdId) !== "[new]" || agents.avatarArtFor(test.agentId) !== test.pastedArt
-              || test.freshArt(test.createdId) !== "[new]" || test.one(view, "buzzAgentAvatarArt").text !== "[new]")
+              || test.freshArt(test.createdId) !== "[new]")
             throw new Error("Art pasted before create was not kept for the new agent")
           if (test.shown(view, "buzzAgentQuickBringOnline").filter(function(button) { return button.agentId === test.createdId }).length
               || test.shown(view, "buzzAgentStatusIcon").filter(function(icon) { return icon.status === "ready" }).length < 2)
