@@ -74,7 +74,7 @@ def agents_service():
     instance = "agents-service-fixture"
     record = {"requests": []}
     harnesses = [{"id": "claude-code", "bundle": "ready", "signedIn": False},
-                 {"id": "codex", "bundle": "stale", "signedIn": True}]
+                 {"id": "codex", "bundle": "ready" if os.environ.get("BUZZ_RECONCILE_TEST") == "1" else "stale", "signedIn": True}]
     agents = [{"id": AGENT, "name": "Fixture agent", "description": "Synthetic persona", "instructions": "Answer briefly.",
                "harness": "codex", "model": "", "acpCommand": "buzz-acp", "rooms": [ROOM_A], "respondTo": "owner-only",
                "workspace": "/home/fixture/.local/state/omarchy-buzz-room-workspaces/" + AGENT, "identity": "b" * 64,
