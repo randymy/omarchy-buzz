@@ -1,8 +1,8 @@
 # PRD: Buzz for Omarchy — quiet onboarding and desktop-style agent UX
 
-**Status:** Draft for review
+**Status:** In implementation — PR #27
 **Date:** 2026-12-14
-**Scope:** Product and UX planning only; no implementation or GitHub submission
+**Scope:** Product, UX and staged implementation plan
 
 ## 1. Product decision
 
