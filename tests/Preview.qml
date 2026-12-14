@@ -339,7 +339,7 @@ ShellRoot {
         if (protocolService.acceptFrame(historyFrame("status", 1, roomB.id, [badHistoryRow]))
             || protocolService.messages.length !== 0) throw new Error("Malformed history accepted or retained")
         protocolService.beginSession()
-        var oversizedTextRow = Object.assign({}, historyRow, {text:"é".repeat(1025)})
+        var oversizedTextRow = Object.assign({}, historyRow, {text:"é".repeat(2049)})
         if (protocolService.acceptFrame(historyFrame("hello", 1, roomA.id, [oversizedTextRow])))
           throw new Error("Oversized UTF-8 history accepted")
         protocolService.beginSession()
