@@ -352,7 +352,7 @@ dependencies = [
 [[package]]
 name = "buzz-ws-client"
 version = "0.1.0"
-source = "git+https://github.com/randymy/buzz?rev=0e139c4cd130aaab20f67387223cd9dec95c988b#0e139c4cd130aaab20f67387223cd9dec95c988b"
+source = "git+https://github.com/randymy/buzz?rev=3388fa95365370d26be2f88f84dca5c876d0a9ba#3388fa95365370d26be2f88f84dca5c876d0a9ba"
 dependencies = [
  "futures-util",
  "nostr",
