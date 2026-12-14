@@ -67,13 +67,13 @@ ShellRoot {
   // and read-only with only their own rooms, and a direct message with an
   // agent exists only in the community where it was opened.
   function expectAgents(current, other, dms) {
-    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current.map(function(name) { return name + " · runner offline" })),
+    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current),
       "Current agents wrong: " + texts("buzzAgentRow"))
     check(JSON.stringify(texts("buzzAgentOtherRow")) === JSON.stringify(other), "Other agents wrong: " + texts("buzzAgentOtherRow"))
     check(shown("buzzAgentsOtherHeading").length === (other.length ? 1 : 0), "Other heading wrong")
     check(JSON.stringify(texts("buzzDmRow")) === JSON.stringify(dms), "Direct messages wrong: " + texts("buzzDmRow"))
   }
-  function openAgent(name) { shown("buzzAgentRow").concat(shown("buzzAgentOtherRow")).filter(function(row) { return row.text.indexOf(name + " · ") === 0 })[0].clicked() }
+  function openAgent(name) { shown("buzzAgentRow").concat(shown("buzzAgentOtherRow")).filter(function(row) { return row.text === name })[0].clicked() }
   function instanceLabels() { return texts("buzzAgentInstanceLabel") }
   function agentEntry(name) { return service.agents.agents.find(function(entry) { return entry.name === name }) }
   function editorRooms() { return shown("buzzAgentRoom").map(function(box) { return (box.checked ? "x " : "  ") + box.text }) }

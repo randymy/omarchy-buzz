@@ -166,6 +166,17 @@ def agents_service():
             working(request)
             harnesses[1]["bundle"] = "ready"
             done(request)
+        elif kind == "bring_agent_online":
+            assert sorted(request) == ["agentId", "id", "instanceId", "relay", "type", "version"], request
+            assert request["agentId"] == CREATED and request["relay"] == RELAY, request
+            assert harnesses[0]["bundle"] == "ready" or harnesses[1]["bundle"] == "ready"
+            working(request)
+            created = next(agent for agent in agents if agent["id"] == CREATED)
+            created["identity"] = "c" * 64
+            created["enrolled"] = True
+            created["published"] = True
+            created["unit"] = "active"
+            done(request)
         elif kind == "start_agent":
             assert sorted(request) == ["agentId", "id", "instanceId", "relay", "type", "version"], request
             assert request["agentId"] == AGENT and request["relay"] == RELAY, request

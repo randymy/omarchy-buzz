@@ -398,7 +398,8 @@ ShellRoot {
           if (test.shown(view, "buzzAgentEditor").length) throw new Error("Editor open before it was asked for")
           // An agent of another community: listed below, muted, read-only.
           var other = test.one(view, "buzzAgentOtherRow")
-          if (test.one(view, "buzzAgentsOtherHeading").text !== "In other communities" || other.text !== "Remote agent · in Elsewhere"
+          if (test.one(view, "buzzAgentsOtherHeading").text !== "In other communities" || other.text !== "Remote agent"
+              || other.tooltipText.indexOf("enrolled in Elsewhere") === -1
               || other.parent.opacity >= 1)
             throw new Error("Other community's agent not listed apart: " + other.text)
           other.clicked()
@@ -531,16 +532,17 @@ ShellRoot {
           test.one(view, "buzzAgentAvatarArt").text = "[new]"
           test.one(view, "buzzAgentSave").clicked()
           test.stage = 2
-        } else if (test.stage === 2 && agents.requestState === "done" && view.agentEditorId === test.createdId) {
-          if (test.shown(view, "buzzAgentRow").length !== 2 || test.one(view, "buzzAgentTitle").text !== "Created agent"
-              || test.one(view, "buzzAgentStatus").text !== "Creating agent · done")
-            throw new Error("Created agent not listed or opened")
+        } else if (test.stage === 2 && agents.requestType === "bring_agent_online" && agents.requestState === "done"
+            && agents.agent(test.createdId).unit === "active") {
+          if (test.shown(view, "buzzAgentRow").length !== 2 || test.shown(view, "buzzAgentEditor").length
+              || test.shown(view, "buzzAgentRow")[1].text !== "Created agent")
+            throw new Error("Created agent did not return to the room after auto-start")
           if (agents.avatarArtFor(test.createdId) !== "[new]" || agents.avatarArtFor(test.agentId) !== test.pastedArt
               || test.freshArt(test.createdId) !== "[new]" || test.one(view, "buzzAgentAvatarArt").text !== "[new]")
             throw new Error("Art pasted before create was not kept for the new agent")
-          test.one(view, "buzzAgentEnroll")
-          if (test.shown(view, "buzzAgentStart").length || test.shown(view, "buzzAgentRow")[1].text !== "Created agent · not enrolled")
-            throw new Error("Unenrolled agent offered Start")
+          if (test.shown(view, "buzzAgentQuickBringOnline").filter(function(button) { return button.agentId === test.createdId }).length
+              || test.shown(view, "buzzAgentStatusIcon").filter(function(icon) { return icon.status === "ready" }).length < 2)
+            throw new Error("Auto-started agent still offers recovery or lacks the ready icon")
           test.shown(view, "buzzAgentRow")[0].clicked()
           // Answering direct messages: a toggle saved as one changed field.
           var dms = test.one(view, "buzzAgentDms")

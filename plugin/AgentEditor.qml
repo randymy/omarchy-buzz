@@ -43,7 +43,7 @@ ColumnLayout {
   property var draftRooms: []
   property string draftRespondTo: "owner-only"
   property string draftWorkspace: ""
-  property bool draftStartAtLogin: false
+  property bool draftStartAtLogin: true
   property bool draftAnswersDms: false
   // Pasted avatar art: kept on this machine only, never sent to the agent service.
   property string draftArt: ""
@@ -192,6 +192,11 @@ ColumnLayout {
       if (root.pendingCreateArt !== "")
         root.agents.setAvatarArt(agentId, root.pendingCreateArt, root.pendingCreateBrightness > 0 ? root.pendingCreateBrightness : undefined)
       root.pendingCreateArt = ""
+      // A successful create enters the same happy path as the rest of
+      // onboarding: enroll and start the new instance immediately. The editor
+      // remains visible until the correlated request is acknowledged, so a
+      // failure keeps the draft and exposes one recovery action.
+      root.agents.bringOnlineAgent(agentId)
       root.agentChosen(agentId)
     }
     function onRequestStateChanged() {
