@@ -67,7 +67,7 @@ ColumnLayout {
     draftRooms = source ? source.rooms.slice() : []
     draftRespondTo = source ? source.respondTo : "owner-only"
     draftWorkspace = source ? source.workspace : ""
-    draftStartAtLogin = source ? source.startAtLogin : false
+    draftStartAtLogin = source ? source.startAtLogin : true
     draftAnswersDms = source ? source.answersDms : false
     draftArt = source ? agents.avatarArtFor(source.id) : ""
     draftBrightness = source ? agents.avatarBrightnessFor(source.id) : 0
