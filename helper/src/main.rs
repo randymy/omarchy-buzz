@@ -13,6 +13,7 @@ mod compatibility;
 mod config;
 mod dm_open;
 mod enrollment;
+mod federated_identity;
 mod history;
 mod invites;
 mod ipc;

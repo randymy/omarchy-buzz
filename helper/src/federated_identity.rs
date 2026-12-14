@@ -1,0 +1,429 @@
+//! NIP-FA sign-in for Buzz hosted communities.
+//!
+//! The browser owns the upstream login. The helper receives only the
+//! short-lived adapter session through a loopback code exchange, stores that
+//! session in the OS secret store, and asks the adapter for a fresh NIP-FI
+//! assertion when a relay connection is opened. Assertions are never placed
+//! in URLs, IPC frames, logs, or Nostr events.
+
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use nostr::{
+    hashes::{sha256, Hash},
+    nips::nip98::{HttpData, HttpMethod},
+    EventBuilder, JsonUtil, Keys, Tag,
+};
+use reqwest::{
+    header::{HeaderValue, ACCEPT, AUTHORIZATION, CONTENT_TYPE},
+    redirect::Policy,
+    Client, StatusCode,
+};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+    time::timeout,
+};
+use uuid::Uuid;
+
+const KEYRING_SERVICE: &str = "omarchy-buzz.federated-identity.v1";
+const ADAPTER_BASE: &str = "https://app.builderlab.xyz/api/goose";
+const CALLBACK_PATH: &str = "/omarchy-buzz/callback";
+const RESPONSE_BYTES: usize = 64 * 1024;
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Session {
+    session_token: String,
+    expires_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExchangeResponse {
+    session_token: String,
+    expires_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SessionResponse {
+    expires_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AssertionResponse {
+    assertion: String,
+    nostr_pubkey: String,
+    expires_at: u64,
+}
+
+#[derive(Deserialize)]
+struct ErrorResponse {
+    error: Option<String>,
+}
+
+fn same_expiry(left: &str, right: &str) -> bool {
+    let parse = |value: &str| chrono::DateTime::parse_from_rfc3339(value).ok();
+    match (parse(left), parse(right)) {
+        (Some(left), Some(right)) => {
+            left.timestamp() == right.timestamp()
+                && left.timestamp_subsec_nanos() == right.timestamp_subsec_nanos()
+        }
+        _ => false,
+    }
+}
+
+/// The public Buzz hosted-community deployment uses the Builderlab adapter.
+pub(crate) fn supported(relay: &str) -> bool {
+    url::Url::parse(relay)
+        .ok()
+        .and_then(|u| (u.scheme() == "wss").then(|| u.host_str().map(str::to_owned)))
+        .flatten()
+        .is_some_and(|host| {
+            host == "communities.buzz.xyz" || host.ends_with(".communities.buzz.xyz")
+        })
+}
+
+fn relay_url(relay: &str) -> Result<String, &'static str> {
+    let u = url::Url::parse(relay).map_err(|_| "invalid_relay")?;
+    let host = u.host_str().ok_or("invalid_relay")?;
+    let authority = match u.port() {
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_owned(),
+    };
+    Ok(format!("wss://{authority}"))
+}
+
+fn account(relay: &str, keys: &Keys) -> String {
+    format!("{}|{}", relay, keys.public_key().to_hex())
+}
+
+fn entry(relay: &str, keys: &Keys) -> Result<keyring::Entry, &'static str> {
+    keyring::Entry::new(KEYRING_SERVICE, &account(relay, keys)).map_err(|_| "identity_unavailable")
+}
+
+fn load_session(relay: &str, keys: &Keys) -> Result<Option<Session>, &'static str> {
+    let entry = entry(relay, keys)?;
+    match entry.get_password() {
+        Ok(raw) => serde_json::from_str(&raw)
+            .map(Some)
+            .map_err(|_| "identity_invalid"),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("identity_unavailable"),
+    }
+}
+
+fn save_session(relay: &str, keys: &Keys, session: &Session) -> Result<(), &'static str> {
+    let raw = serde_json::to_string(session).map_err(|_| "identity_unavailable")?;
+    entry(relay, keys)?
+        .set_password(&raw)
+        .map_err(|_| "identity_unavailable")
+}
+
+fn clear_session(relay: &str, keys: &Keys) -> Result<(), &'static str> {
+    let entry = entry(relay, keys)?;
+    match entry.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err("identity_unavailable"),
+    }
+}
+
+fn client() -> Result<Client, &'static str> {
+    Client::builder()
+        .no_proxy()
+        .no_gzip()
+        .no_brotli()
+        .no_deflate()
+        .no_zstd()
+        .redirect(Policy::none())
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "federated_identity_unavailable")
+}
+
+fn nip98(keys: &Keys, endpoint: &str, body: &[u8]) -> Result<HeaderValue, &'static str> {
+    let data = HttpData::new(
+        nostr::Url::parse(endpoint).map_err(|_| "federated_identity_unavailable")?,
+        HttpMethod::POST,
+    )
+    .payload(sha256::Hash::hash(body));
+    let nonce = Tag::parse(["nonce", &Uuid::new_v4().to_string()])
+        .map_err(|_| "federated_identity_unavailable")?;
+    let event = EventBuilder::http_auth(data)
+        .tags([nonce])
+        .sign_with_keys(keys)
+        .map_err(|_| "federated_identity_unavailable")?;
+    let value = format!(
+        "Nostr {}",
+        base64::engine::general_purpose::STANDARD.encode(event.as_json().as_bytes())
+    );
+    let mut header = HeaderValue::from_str(&value).map_err(|_| "federated_identity_unavailable")?;
+    header.set_sensitive(true);
+    Ok(header)
+}
+
+async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, &'static str> {
+    if response
+        .content_length()
+        .is_some_and(|n| n > RESPONSE_BYTES as u64)
+    {
+        return Err("federated_identity_rejected");
+    }
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    (bytes.len() <= RESPONSE_BYTES)
+        .then_some(bytes.to_vec())
+        .ok_or("federated_identity_rejected")
+}
+
+fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'static str> {
+    let line = request
+        .lines()
+        .next()
+        .ok_or("federated_identity_rejected")?;
+    let target = line
+        .strip_prefix("GET ")
+        .and_then(|rest| rest.split_once(" HTTP/1."))
+        .map(|(path, _)| path)
+        .ok_or("federated_identity_rejected")?;
+    let url = url::Url::parse(&format!("http://127.0.0.1{target}"))
+        .map_err(|_| "federated_identity_rejected")?;
+    if url.path() != CALLBACK_PATH {
+        return Err("federated_identity_rejected");
+    }
+    let code = url
+        .query_pairs()
+        .find(|(key, _)| key == "code")
+        .map(|(_, value)| value.into_owned());
+    let error = url
+        .query_pairs()
+        .find(|(key, _)| key == "error")
+        .map(|(_, value)| value.into_owned());
+    match (code, error) {
+        (Some(code), _) if !code.is_empty() => Ok((code, None)),
+        (_, Some(error)) if !error.is_empty() => Ok((String::new(), Some(error))),
+        _ => Err("federated_identity_rejected"),
+    }
+}
+
+async fn callback(listener: TcpListener) -> Result<String, &'static str> {
+    let (mut stream, _) = timeout(LOGIN_TIMEOUT, listener.accept())
+        .await
+        .map_err(|_| "federated_identity_unavailable")?
+        .map_err(|_| "federated_identity_unavailable")?;
+    let mut bytes = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 1024];
+    while bytes.len() < 16 * 1024 {
+        let count = timeout(Duration::from_secs(10), stream.read(&mut chunk))
+            .await
+            .map_err(|_| "federated_identity_unavailable")?
+            .map_err(|_| "federated_identity_unavailable")?;
+        if count == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&chunk[..count]);
+        if bytes.windows(4).any(|window| window == b"\r\n\r\n") {
+            break;
+        }
+    }
+    let result = std::str::from_utf8(&bytes)
+        .ok()
+        .and_then(|request| code_from_callback(request).ok())
+        .ok_or("federated_identity_rejected")?;
+    let body = if result.1.is_some() {
+        "Buzz sign-in was not completed. You can close this tab."
+    } else {
+        "Buzz sign-in completed. You can close this tab."
+    };
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+        body.len(), body
+    );
+    let _ = stream.write_all(response.as_bytes()).await;
+    result
+        .1
+        .map_or(Ok(result.0), |_| Err("federated_identity_rejected"))
+}
+
+async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &'static str> {
+    let body = serde_json::json!({ "code": code, "handoff_secret": secret });
+    let body = serde_json::to_vec(&body).map_err(|_| "federated_identity_unavailable")?;
+    let response = client()?
+        .post(endpoint)
+        .header(CONTENT_TYPE, "application/json")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if response.status() != StatusCode::OK {
+        return Err(if response.status() == StatusCode::UNAUTHORIZED {
+            "federated_identity_rejected"
+        } else {
+            "federated_identity_unavailable"
+        });
+    }
+    let body = bounded_body(response).await?;
+    let response: SessionResponse =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if response.session_token.trim().is_empty() || response.expires_at.trim().is_empty() {
+        return Err("federated_identity_rejected");
+    }
+    Ok(Session {
+        session_token: response.session_token,
+        expires_at: response.expires_at,
+    })
+}
+
+async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'static str> {
+    let response = client()?
+        .get(endpoint)
+        .bearer_auth(&session.session_token)
+        .header(ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if response.status() != StatusCode::OK {
+        return Err(if response.status() == StatusCode::UNAUTHORIZED {
+            "federated_identity_rejected"
+        } else {
+            "federated_identity_unavailable"
+        });
+    }
+    let body = bounded_body(response).await?;
+    let response: ExchangeResponse =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    Ok(response.expires_at)
+}
+
+/// Starts the browser flow and commits the session only after the adapter's
+/// session check agrees with the exchange response.
+pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str> {
+    if !supported(relay) {
+        return Err("federated_identity_unsupported");
+    }
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    let port = listener
+        .local_addr()
+        .map_err(|_| "federated_identity_unavailable")?
+        .port();
+    let secret = URL_SAFE_NO_PAD.encode(Uuid::new_v4().into_bytes());
+    let challenge = URL_SAFE_NO_PAD.encode(sha256::Hash::hash(secret.as_bytes()).to_byte_array());
+    let callback = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
+    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/login/start"))
+        .map_err(|_| "federated_identity_unavailable")?;
+    login
+        .query_pairs_mut()
+        .append_pair("return_to", &callback)
+        .append_pair("handoff_challenge", &challenge)
+        .append_pair("handoff_challenge_method", "S256");
+    crate::links::open_browser(login.as_str())?;
+    let code = callback(listener).await?;
+    let session = exchange(&code, &secret, &format!("{ADAPTER_BASE}/v1/login/exchange")).await?;
+    let expires_at = check_session(&session, &format!("{ADAPTER_BASE}/v1/session")).await?;
+    if !same_expiry(&expires_at, &session.expires_at) {
+        return Err("federated_identity_rejected");
+    }
+    save_session(relay, keys, &session)
+}
+
+/// Returns a fresh assertion for a hosted relay when a browser session exists.
+/// `None` deliberately means “try the ordinary relay path”; the relay's 401
+/// then produces the user-facing hosted-sign-in state.
+pub(crate) async fn assertion(relay: &str, keys: &Keys) -> Result<Option<String>, &'static str> {
+    if !supported(relay) {
+        return Ok(None);
+    }
+    let Some(session) = load_session(relay, keys)? else {
+        return Ok(None);
+    };
+    let endpoint = format!("{ADAPTER_BASE}/v1/identity/assertions");
+    let relay_url = relay_url(relay)?;
+    let body = serde_json::to_vec(&serde_json::json!({
+        "relay_url": relay_url,
+        "nostr_pubkey": keys.public_key().to_hex(),
+    }))
+    .map_err(|_| "federated_identity_unavailable")?;
+    let proof = nip98(keys, &endpoint, &body)?;
+    let response = client()?
+        .post(&endpoint)
+        .bearer_auth(&session.session_token)
+        .header("Nostr-Authorization", proof)
+        .header(CONTENT_TYPE, "application/json")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if response.status() == StatusCode::UNAUTHORIZED {
+        clear_session(relay, keys)?;
+        return Ok(None);
+    }
+    if response.status() != StatusCode::OK {
+        // Parse only to distinguish a definitive refusal from a transient
+        // adapter outage; never include the adapter's response in a status.
+        let body = bounded_body(response).await.unwrap_or_default();
+        let denied = serde_json::from_slice::<ErrorResponse>(&body)
+            .ok()
+            .and_then(|e| e.error)
+            .is_some_and(|e| {
+                matches!(
+                    e.as_str(),
+                    "authorization_denied"
+                        | "invalid_proof"
+                        | "binding_mismatch"
+                        | "fresh_authentication_required"
+                )
+            });
+        return Err(if denied {
+            "federated_identity_rejected"
+        } else {
+            "federated_identity_unavailable"
+        });
+    }
+    let body = bounded_body(response).await?;
+    let response: AssertionResponse =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if response.nostr_pubkey != keys.public_key().to_hex()
+        || response.assertion.split('.').count() != 3
+        || response.expires_at <= crate::config::now().saturating_add(5)
+    {
+        return Err("federated_identity_rejected");
+    }
+    Ok(Some(response.assertion))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hosted_relay_matching_is_exact() {
+        assert!(supported("wss://omarchy-plugin.communities.buzz.xyz/"));
+        assert!(supported("wss://communities.buzz.xyz/"));
+        assert!(!supported("wss://communities.buzz.xyz.evil.example/"));
+        assert!(!supported("wss://buzz.vperps.com/"));
+    }
+
+    #[test]
+    fn callback_accepts_only_the_loopback_path_and_code() {
+        assert_eq!(
+            code_from_callback("GET /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n")
+                .unwrap()
+                .0,
+            "abc"
+        );
+        assert!(code_from_callback("GET /other?code=abc HTTP/1.1\r\n\r\n").is_err());
+        assert!(
+            code_from_callback("POST /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n").is_err()
+        );
+    }
+}

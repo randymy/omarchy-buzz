@@ -913,7 +913,7 @@ Item {
     : category === "relay_resource_limit"
     ? "The relay sent more than this client accepts before sign-in finished (oversized or too many messages), so the connection was closed. The helper keeps retrying on its own; if it keeps happening, the relay may be misbehaving."
     : category === "relay_federated_identity_required"
-    ? "This hosted community requires Buzz account sign-in that the Omarchy plugin does not support yet. Open this community in Buzz Desktop, or use an Omarchy relay without hosted identity enforcement."
+    ? "Sign in to this hosted community in your browser, then return here."
     : category === "clock_skew" && connection !== "authenticated"
     ? "This computer's clock disagrees with the relay's, so the relay refuses its sign-in. This often happens after the machine was suspended. On Omarchy run sudo systemctl restart systemd-timesyncd (or check timedatectl), then Retry. The helper keeps trying for a short while on its own."
     : (connection === "identity_locked" || category === "identity_access_pending")
@@ -1241,6 +1241,11 @@ Item {
   property var communityRelaysBefore: []
   property string arrivalAwaitingTerms: ""
   property bool communitiesSupported: false
+  property bool federatedIdentitySupported: false
+  property string federatedIdentityState: "idle"
+  property string federatedIdentityCategory: ""
+  property string federatedIdentityRequestId: ""
+  property string federatedIdentityRelay: ""
   property var communities: ({state: "ready", active: null, entries: [], category: null, pendingInvite: false, notice: null})
   property string communityLocal: "idle"
   property string communityCategory: ""
@@ -1262,6 +1267,16 @@ Item {
   readonly property var activeCommunity: communityEntries.find(function(entry) { return entry.active }) || null
   readonly property var otherCommunities: communityEntries.filter(function(entry) { return !entry.active })
   readonly property bool communitiesShown: sampleMode || communitiesSupported
+  readonly property bool federatedIdentityAvailable: federatedIdentitySupported && !sampleMode && !sessionFailed
+    && instanceId !== "" && bridge.running && relay !== ""
+  readonly property bool federatedIdentityBusy: federatedIdentityState === "sending"
+  readonly property string federatedIdentityLabel: federatedIdentityState === "sending" ? "Signing in…"
+    : federatedIdentityState === "failed" ? ({
+      federated_identity_unavailable: "Could not complete hosted sign-in. Try again.",
+      federated_identity_rejected: "Hosted sign-in was rejected. Try again.",
+      federated_identity_unsupported: "Hosted sign-in is not available for this community.",
+      identity_missing: "Create or unlock your Buzz identity first."
+    })[federatedIdentityCategory] || "Hosted sign-in failed. Try again." : ""
   readonly property bool communityBusy: communityLocal === "sending" || ["joining", "switching", "renaming", "leaving"].indexOf(communities.state) !== -1
   // Requests go to the helper only when it can take them (not while connecting).
   readonly property bool communitiesAvailable: communitiesSupported && !sampleMode && !sessionFailed && instanceId !== ""
@@ -1364,6 +1379,24 @@ Item {
   }
   function clearCommunities() {
     communities = {state: "ready", active: null, entries: [], category: null, pendingInvite: false, notice: null}
+  }
+  function signInHostedCommunity(targetRelay) {
+    if (!federatedIdentityAvailable || federatedIdentityBusy || targetRelay !== relay) return false
+    federatedIdentityRequestId = correlationUuid()
+    federatedIdentityRelay = targetRelay
+    federatedIdentityState = "sending"
+    federatedIdentityCategory = ""
+    federatedIdentityTimeout.restart()
+    bridge.write(JSON.stringify({version: 1, id: federatedIdentityRequestId, type: "federated_identity_sign_in",
+      relay: targetRelay, generation: generation, instanceId: instanceId}) + "\n")
+    return true
+  }
+  function loseFederatedIdentity() {
+    federatedIdentityTimeout.stop()
+    federatedIdentityState = "idle"
+    federatedIdentityCategory = ""
+    federatedIdentityRequestId = ""
+    federatedIdentityRelay = ""
   }
   // `status.communities`: exactly these keys; the active entry is the frame's relay.
   function validatedCommunities(view, relay) {
@@ -2808,7 +2841,7 @@ Item {
     catalogMoreCategory = ""
     if (!sampleMode) selectedRoomId = ""
   }
-  readonly property var knownCapabilities: ["connection_status", "room_catalog", "room_history", "message_send", "room_recipients", "history_auto_refresh", "room_activity", "agent_profiles", "thread_replies", "thread_send", "thread_summaries", "dm_open", "older_history", "live_updates", "setup_assist", "community_join", "invite_mint", "attachments", "user_status", "presence", "communities", "people_search", "message_actions", "room_manage", "desktop_notify", "author_profiles", "open_link"]
+  readonly property var knownCapabilities: ["connection_status", "room_catalog", "room_history", "message_send", "room_recipients", "history_auto_refresh", "room_activity", "agent_profiles", "thread_replies", "thread_send", "thread_summaries", "dm_open", "older_history", "live_updates", "setup_assist", "community_join", "invite_mint", "attachments", "user_status", "presence", "communities", "people_search", "message_actions", "room_manage", "desktop_notify", "author_profiles", "open_link", "federated_identity"]
   // Distinct known names only, so the length bound follows the list.
   function validCapabilities(capabilities) {
     return Array.isArray(capabilities) && capabilities.length >= 1 && capabilities.length <= knownCapabilities.length
@@ -2950,6 +2983,8 @@ Item {
     presenceSupported = false
     loseCommunity()
     communitiesSupported = false
+    federatedIdentitySupported = false
+    loseFederatedIdentity()
     clearCommunities()
     losePendingDelivery()
     loseDmOpen()
@@ -3003,6 +3038,8 @@ Item {
     presenceSupported = false
     loseCommunity()
     communitiesSupported = false
+    federatedIdentitySupported = false
+    loseFederatedIdentity()
     clearCommunities()
     losePendingDelivery()
     loseDmOpen()
@@ -3090,6 +3127,13 @@ Item {
       }
       if (frame.id === setupRequestId && setupState === "sending") {
         refuseSetup(frame.category === "request_busy" ? "setup_busy" : frame.category)
+        return true
+      }
+      if (frame.id === federatedIdentityRequestId && federatedIdentityState === "sending") {
+        federatedIdentityTimeout.stop()
+        federatedIdentityState = "failed"
+        federatedIdentityCategory = frame.category
+        federatedIdentityRequestId = ""
         return true
       }
       if (frame.id === communityRequestId && communityLocal === "sending") {
@@ -3209,7 +3253,7 @@ Item {
     }
     var state = frame.status
     var states = ["unconfigured", "connecting", "authenticated", "identity_locked", "disconnected", "unavailable"]
-    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "config_unavailable", "invalid_config"]
+    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported", "config_unavailable", "invalid_config"]
     if (states.indexOf(state.connection) === -1
         || (state.category !== null && categories.indexOf(state.category) === -1)
         || !validClockSkew(state.clockSkewSeconds)
@@ -3441,6 +3485,13 @@ Item {
     if (people) applyPeople(people)
     if (authorProfiles) applyProfiles(authorProfiles)
     setupAssistSupported = frame.capabilities.indexOf("setup_assist") !== -1
+    federatedIdentitySupported = frame.capabilities.indexOf("federated_identity") !== -1
+    if (frame.type === "status" && frame.id === federatedIdentityRequestId && federatedIdentityState === "sending") {
+      federatedIdentityTimeout.stop()
+      federatedIdentityState = "idle"
+      federatedIdentityCategory = ""
+      federatedIdentityRequestId = ""
+    }
     if (frame.type === "status" && setupState === "sending" && frame.id === setupRequestId && frame.instanceId === setupInstance) {
       setupTimeout.stop()
       if (setupRequestKind === "create_identity" && identity !== "") createdIdentity = identity
@@ -3833,6 +3884,17 @@ Item {
     onTriggered: root.refuseSetup("setup_busy")
   }
   Timer {
+    id: federatedIdentityTimeout
+    interval: 330000
+    onTriggered: {
+      if (root.federatedIdentityState === "sending") {
+        root.federatedIdentityState = "failed"
+        root.federatedIdentityCategory = "federated_identity_unavailable"
+        root.federatedIdentityRequestId = ""
+      }
+    }
+  }
+  Timer {
     id: deliveryTimeout
     interval: 30000
     onTriggered: root.losePendingDelivery()
@@ -3858,6 +3920,8 @@ Item {
     onExited: {
       root.loseSetup()
       root.setupAssistSupported = false
+      root.federatedIdentitySupported = false
+      root.loseFederatedIdentity()
       root.loseInvite()
       root.loseRoomAction()
       root.communityJoinSupported = false

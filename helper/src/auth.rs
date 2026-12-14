@@ -137,6 +137,7 @@ pub(crate) fn connection_options() -> ConnectionOptions {
         max_message_bytes: MAX_FRAME_BYTES,
         max_buffered_messages: MAX_BUFFERED_MESSAGES,
         max_buffered_bytes: MAX_BUFFERED_BYTES,
+        federated_identity: None,
     }
 }
 pub(crate) const MAX_FRAME_BYTES: usize = 256 * 1024;
@@ -146,7 +147,8 @@ pub(crate) async fn connect_identity(
     relay: &str,
     keys: &nostr::Keys,
 ) -> Result<NostrWsConnection, &'static str> {
-    connect_attested(relay, keys, None).await
+    let assertion = crate::federated_identity::assertion(relay, keys).await?;
+    connect_attested_with_assertion(relay, keys, None, assertion.as_deref()).await
 }
 /// `connect_identity`, optionally presenting a NIP-OA `auth` tag in the AUTH
 /// event (an agent key admitted through its owner).
@@ -155,14 +157,20 @@ pub(crate) async fn connect_attested(
     keys: &nostr::Keys,
     auth_tag: Option<&nostr::Tag>,
 ) -> Result<NostrWsConnection, &'static str> {
+    connect_attested_with_assertion(relay, keys, auth_tag, None).await
+}
+
+async fn connect_attested_with_assertion(
+    relay: &str,
+    keys: &nostr::Keys,
+    auth_tag: Option<&nostr::Tag>,
+    assertion: Option<&str>,
+) -> Result<NostrWsConnection, &'static str> {
+    let mut options = connection_options();
+    options.federated_identity = assertion.map(str::to_owned);
     match timeout(
         Duration::from_secs(45),
-        NostrWsConnection::connect_authenticated_with_options(
-            relay,
-            keys,
-            auth_tag,
-            connection_options(),
-        ),
+        NostrWsConnection::connect_authenticated_with_options(relay, keys, auth_tag, options),
     )
     .await
     {
@@ -456,6 +464,20 @@ pub(crate) async fn offline_command(
 ) -> bool {
     match command {
         Command::Retry => return true,
+        Command::FederatedIdentitySignIn(relay, reply) => {
+            let Some((current, keys)) = session else {
+                let _ = reply.send(Some("identity_missing"));
+                return false;
+            };
+            if current != relay {
+                let _ = reply.send(Some("relay_unavailable"));
+                return false;
+            }
+            let result = crate::federated_identity::sign_in(&relay, keys).await;
+            let reconnect = result.is_ok();
+            let _ = reply.send(result.err());
+            return reconnect;
+        }
         Command::SetRelay(url, reply) => {
             let result = crate::setup::set_relay(setup, &url).await;
             return setup_done(result.map(|_| ()), reply, tx, setup);
@@ -1536,6 +1558,16 @@ async fn observe_inner(
             command=retry.recv()=>match command {
                 Some(Command::Retry)=> {backoff.reset(); update(tx,"connecting",None); return ConnectionExit::Retry;},
                 None=>{update(tx,"disconnected",None);return ConnectionExit::Shutdown;},
+                Some(Command::FederatedIdentitySignIn(target, reply))=> {
+                    if target != relay {
+                        let _ = reply.send(Some("relay_unavailable"));
+                        continue;
+                    }
+                    match crate::federated_identity::sign_in(&target, keys).await {
+                        Ok(()) => { let _ = reply.send(None); return ConnectionExit::Retry; },
+                        Err(category) => { let _ = reply.send(Some(category)); }
+                    }
+                },
                 // Setup never replaces a working session.
                 Some(Command::SetRelay(_,reply) | Command::CreateIdentity(reply))=> {let _=reply.send(Some("setup_not_allowed"));},
                 Some(command @ (Command::Send(_) | Command::SendChecked(..)))=> {

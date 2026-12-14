@@ -222,15 +222,17 @@ async fn client(
                 }
                 let mut send_reply=None;
                 let setup=matches!(r.kind.as_str(),"set_relay"|"create_identity"|"claim_invite"|"accept_invite"|"mint_invite");
+                let federated_sign_in = r.kind == "federated_identity_sign_in";
                 let room_action=protocol::publishes_room_change(&r.kind);
                 let user_status=r.kind=="set_status" || r.kind=="clear_status";
                 let media=matches!(r.kind.as_str(),"download_attachment"|"thumbnail_attachment"|"open_download"|"upload_attachment"|"remove_pending_attachment");
                 let community=matches!(r.kind.as_str(),"join_community"|"switch_community"|"rename_community"|"leave_community");
                 // A setup reply that never arrives is not a refusal; the next
                 // status frame shows whether the change was saved.
-                let unknown=if r.kind=="open_dm" {"dm_open_unknown"} else if user_status || r.kind=="set_presence" {"relay_unavailable"} else if community {"join_busy"} else if setup || room_action || media {"setup_busy"} else {"delivery_unknown"};
+                let unknown=if r.kind=="open_dm" {"dm_open_unknown"} else if federated_sign_in {"federated_identity_unavailable"} else if user_status || r.kind=="set_presence" {"relay_unavailable"} else if community {"join_busy"} else if setup || room_action || media {"setup_busy"} else {"delivery_unknown"};
                 let command=match r.kind.as_str() {
                     "retry_connection"=>Some(protocol::Command::Retry),
+                    "federated_identity_sign_in"=>{let (reply,receiver)=tokio::sync::oneshot::channel();send_reply=Some(receiver);Some(protocol::Command::FederatedIdentitySignIn(r.relay.clone().unwrap(),reply))},
                     "fetch_recent"=>Some(protocol::Command::FetchRecent(r.room_id.clone().unwrap())),
                     "fetch_older"=>Some(protocol::Command::FetchOlder(r.room_id.clone().unwrap())),
                     "fetch_thread"=>Some(protocol::Command::FetchThread(r.room_id.clone().unwrap(),r.root_id.clone().unwrap())),
@@ -298,7 +300,7 @@ async fn client(
                 if let Some(reply)=send_reply {
                     // Relay discovery (up to 13 s), a Secret Service write and an invite's
                     // three HTTP requests (10 s each) take longer than a send.
-                    let category=send_result(reply,Duration::from_secs(if community {120} else if setup {60} else if media {10} else {5}),unknown).await;
+                    let category=send_result(reply,Duration::from_secs(if federated_sign_in {330} else if community {120} else if setup {60} else if media {10} else {5}),unknown).await;
                     if let Some(category)=category {write(&mut out,&serde_json::json!({"version":1,"type":"error","id":r.id,"category":category,"instanceId":instance})).await?;continue;}
                 }
                 if r.kind=="subscribe" { subscribed=true; }

@@ -2027,6 +2027,19 @@ FocusScope {
                       }
                     }
                     Ui.Button {
+                      objectName: "buzzCommunityHostedSignIn"
+                      visible: communityRow.modelData.active && !!root.service
+                        && root.service.category === "relay_federated_identity_required"
+                        && root.service.federatedIdentityAvailable
+                      text: root.service && root.service.federatedIdentityBusy ? "Signing in…" : "Sign in"
+                      tooltipText: "Sign in to this hosted Buzz community in your browser"
+                      fontSize: Style.font.caption
+                      focusable: true
+                      enabled: !!root.service && !root.service.federatedIdentityBusy
+                      opacity: enabled ? 1 : 0.5
+                      onClicked: if (root.service) root.service.signInHostedCommunity(communityRow.relay)
+                    }
+                    Ui.Button {
                       objectName: "buzzCommunityLeaveCancel"
                       visible: communityRow.leaving && !(root.service && root.service.communityBusy)
                       text: "Cancel"
