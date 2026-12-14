@@ -57,7 +57,8 @@ ShellRoot {
           service.agents.retry()
           test.stage = 0
         } else if (test.stage === 0 && service.connection === "authenticated" && service.agents.available
-            && service.agents.requestType === "start_agent" && service.agents.requestState === "working") {
+            && service.agents.requestType === "start_agent"
+            && service.agents.agent("33333333-3333-4333-8333-333333333333").unit === "active") {
           if (test.one("buzzAgentRow").text !== "Fixture agent")
             throw new Error("Reconciled agent row is missing")
           test.stage = 1
