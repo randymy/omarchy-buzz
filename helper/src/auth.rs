@@ -107,6 +107,15 @@ fn category(e: &WsClientError) -> &'static str {
     match e {
         WsClientError::AuthFailed(_) => "auth_rejected",
         WsClientError::Timeout | WsClientError::NoAuthChallenge => "relay_timeout",
+        // Hosted Buzz relays that enforce NIP-FI reject the WebSocket upgrade
+        // before NIP-42 can begin. Keep this classification at the transport
+        // boundary so ordinary authenticated connections do not need an extra
+        // /info request on every retry.
+        WsClientError::WebSocket(tokio_tungstenite::tungstenite::Error::Http(response))
+            if response.status().as_u16() == 401 =>
+        {
+            "relay_federated_identity_required"
+        }
         WsClientError::ConnectionClosed | WsClientError::WebSocket(_) => "relay_unavailable",
         WsClientError::ResourceLimit => "relay_resource_limit",
         _ => "relay_protocol_error",
@@ -2866,24 +2875,6 @@ async fn connect_and_observe(
     setup: &crate::setup::Setup,
 ) -> bool {
     update(tx, "connecting", backoff.retrying());
-    // Hosted Buzz relays can require a federated-identity assertion before
-    // the WebSocket upgrade. The helper currently has no hosted Buzz account
-    // sign-in or assertion issuer, so retrying this permanent incompatibility
-    // only produces a reconnect loop and hides the actionable explanation.
-    if crate::catalog::relay_profile(relay)
-        .await
-        .is_ok_and(|profile| profile.federated_identity_required)
-    {
-        return wait_after_failure(
-            "relay_federated_identity_required",
-            backoff,
-            retry,
-            tx,
-            setup,
-            Some((relay, keys)),
-        )
-        .await;
-    }
     let mut conn = match connect_identity(relay, keys).await {
         Ok(connection) => connection,
         Err(error) => {
