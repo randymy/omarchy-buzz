@@ -4,10 +4,10 @@
 
 The helper's `buzz-ws-client` now comes from the reviewed revision behind
 draft PR block/buzz#7976: `randymy/buzz` at
-`7c752971a815af63ba94a3086c4a2c867a129e30` (the PR's single commit on upstream
-`8519db1`; the client's manifest and every dependency version are identical to
-the pinned upstream's, and the client files it patches were unchanged between
-`781d395` and that base). `buzz-sdk` stays at the official pin
+`9a008ed583e6cf808991463e3fd926d1091c05be` (the reviewed follow-up commit
+after `7c752971`, adding the typed NIP-FI upgrade-header value; the client's
+manifest and every dependency version are identical to the pinned upstream's).
+`buzz-sdk` stays at the official pin
 `781d39510cf23cfe224e8f521ae06a23377e06de`. The helper passes explicit budgets
 (`auth::connection_options`): 20 s connect, 40 s authentication (inside the
 existing 45 s outer deadline), 10 s write, 5 s close, 256 KiB per frame and
