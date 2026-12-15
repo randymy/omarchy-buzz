@@ -105,7 +105,7 @@ ShellRoot {
           click("buzzHeaderBack")
           check(view.subView === "" && view.setupOnboarding, "Existing-key view did not return to setup")
           click("buzzSetupCreateLink")
-          check(view.subView === "create-community" && shown("buzzSetupCreateOpen").length === 1, "Create-community link did not open")
+          check(view.subView === "create-community" && shown("buzzCommunityCreateOpen").length === 1, "Create-community link did not open")
           click("buzzHeaderBack")
           check(view.subView === "" && view.setupOnboarding, "Create-community view did not return to setup")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "not a link")
