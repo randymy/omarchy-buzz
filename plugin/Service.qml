@@ -1385,7 +1385,7 @@ Item {
     communities = {state: "ready", active: null, entries: [], category: null, pendingInvite: false, notice: null}
   }
   function signInHostedCommunity(targetRelay) {
-    if (!federatedIdentityAvailable || federatedIdentityBusy || targetRelay !== relay) return false
+    if (!federatedIdentityAvailable || !bridge.running || federatedIdentityBusy || targetRelay !== relay) return false
     federatedIdentityRequestId = correlationUuid()
     federatedIdentityRelay = targetRelay
     federatedIdentityState = "sending"
