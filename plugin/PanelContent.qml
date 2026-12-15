@@ -3110,7 +3110,6 @@ FocusScope {
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body
-            selectByMouse: true
           }
           Ui.Button {
             objectName: "buzzExistingKeyCopy"
