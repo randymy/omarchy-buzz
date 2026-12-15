@@ -1269,8 +1269,10 @@ Item {
   readonly property var activeCommunity: communityEntries.find(function(entry) { return entry.active }) || null
   readonly property var otherCommunities: communityEntries.filter(function(entry) { return !entry.active })
   readonly property bool communitiesShown: sampleMode || communitiesSupported
+  // `federatedIdentitySupported` is cleared when the bridge exits, while the
+  // instance and relay checks keep this scoped to the current helper session.
   readonly property bool federatedIdentityAvailable: federatedIdentitySupported && !sampleMode && !sessionFailed
-    && instanceId !== "" && bridge.running && relay !== ""
+    && instanceId !== "" && relay !== ""
   readonly property bool federatedIdentityBusy: federatedIdentityState === "sending"
   readonly property string federatedIdentityLabel: federatedIdentityState === "sending" ? "Signing in…"
     : federatedIdentityState === "failed" ? ({
