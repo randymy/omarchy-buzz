@@ -166,15 +166,23 @@ pub(crate) async fn connect_attested_for_owner(
     agent: &nostr::Keys,
     auth_tag: &str,
 ) -> Result<NostrWsConnection, &'static str> {
-    let assertion =
-        crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?;
+    // Ordinary relays do not have a federated-identity adapter. Preserve the
+    // existing NIP-OA-only enrollment there; hosted communities additionally
+    // require the agent's NIP-FI assertion.
+    let assertion = if crate::federated_identity::supported(relay) {
+        Some(
+            crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?,
+        )
+    } else {
+        None
+    };
     let tag = nostr::Tag::parse(
         buzz_sdk::nip_oa::parse_auth_tag(auth_tag)
             .map_err(|_| "federated_identity_rejected")?
             .as_slice(),
     )
     .map_err(|_| "federated_identity_rejected")?;
-    connect_attested_with_assertion(relay, agent, Some(&tag), Some(&assertion)).await
+    connect_attested_with_assertion(relay, agent, Some(&tag), assertion.as_deref()).await
 }
 
 async fn connect_attested_with_assertion(
