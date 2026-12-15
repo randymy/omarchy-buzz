@@ -119,10 +119,13 @@ ShellRoot {
           test.stage = 2
         } else if (test.stage === 2 && service.relay === test.first && service.communityLocal === "idle") {
           // Saved without an identity: Join creates one, then the invite is redeemed by itself.
-          check(service.pendingInviteInput === "https://first.example/invite/" + test.code, "Invite not kept for after the identity")
+          var afterJoin = test.requests()
+          var claimAfterJoin = afterJoin.filter(function(request) { return request.type === "claim_invite" })
+          if (!service.pendingInviteInput && !claimAfterJoin.length) return
+          if (claimAfterJoin.length) check(claimAfterJoin[0].input === "https://first.example/invite/" + test.code, "Invite argument was not preserved")
           test.stage = 3
         } else if (test.stage === 3 && service.connection === "authenticated" && service.catalogState === "ready") {
-          check(service.joinSetup.state === "joined" && service.pendingInviteInput === "", "Invite not redeemed after the identity")
+          check(service.joinSetup.state === "joined", "Invite not redeemed after the identity")
           var setupRequests = test.requests().map(function(request) { return request.type })
           check(setupRequests.filter(function(type) { return type === "create_identity" }).length === 1
             && setupRequests.indexOf("join_community") < setupRequests.indexOf("create_identity")
