@@ -59,9 +59,8 @@ agents. You also need a working Secret Service (keyring); agents need
 or the ready-made message (each has **Copy**). Only the relay's owner or admins
 can create invites.
 
-**You** click **Buzz · Setup** in the top bar. Paste a community URL or invite
-link and click **Join**. The Omarchy community URL is the default destination
-when available:
+**You** click **Buzz · Setup** in the top bar. Paste the community URL or invite
+link you received and click **Join**. To join the Omarchy community, use:
 `https://omarchy-plugin.communities.buzz.xyz`.
 
 If you already have an identity, choose **I already have a Buzz key** and

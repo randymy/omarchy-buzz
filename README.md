@@ -25,8 +25,8 @@ Buzz for Omarchy provides a native Buzz bar widget and panel.
    ```
 
 4. Click **Buzz · Setup** in the top bar.
-5. Paste an invite link or community URL, then click **Join**. The Omarchy
-   community URL is the default destination when available:
+5. Paste the invite link or community URL you received, then click **Join**.
+   To join the Omarchy community, use:
    `https://omarchy-plugin.communities.buzz.xyz`.
 6. If you already have a Buzz identity, choose **I already have a Buzz key**
    and enroll it in a terminal:

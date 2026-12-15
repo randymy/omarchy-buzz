@@ -171,7 +171,7 @@ On **Join**:
    automatically. The Join click is the explicit user action authorizing this
    local identity creation.
 3. Redeem a saved invite after the identity exists.
-4. Show community terms and require **I agree** when required.
+4. Show community terms and require **Accept and join** when required.
 5. Return to the first room or open-room picker after the helper reports the
    joined state.
 

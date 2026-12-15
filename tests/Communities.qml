@@ -259,7 +259,7 @@ ShellRoot {
           click("buzzAccountCreateCommunity")
           check(view.subView === "create-community" && one("buzzHeaderPlace").text === "Create a new community", "Create view header wrong")
           click("buzzCommunityCreateOpen")
-          check(test.opened.length === 2 && test.opened[1] === "https://buzz.xyz", "buzz.xyz not opened from the create view")
+          check(test.opened.length === 1 && test.opened[0] === "https://buzz.xyz", "buzz.xyz not opened from the create view")
           check(findNamed(view, "buzzCommunityCreateInput", []).filter(function(f) { return f.visible }).length === 1, "Create view has no join field")
           type("buzzCommunityCreateInput", "buzzCommunityCreateJoin", "buzz://join?relay=wss://third.example&code=" + test.code)
           test.stage = 7

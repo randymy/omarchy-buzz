@@ -1369,10 +1369,12 @@ Item {
     }
     if (value.length > 4096 || value.indexOf("\u0000") !== -1) { communityLocal = "failed"; communityRequestKind = "join"; communityCategory = "join_invalid"; return false }
     cancelJoinIdentity()
+    // A new Join replaces any invite saved by an earlier first-setup attempt.
+    // Never redeem that older invite after this request succeeds.
+    pendingInviteInput = ""
     if (createIdentityAfterJoin === true && identity === "") {
       joinCreatesIdentity = true
       joinIdentityInstance = instanceId
-      joinIdentityDeadline = Date.now() + 10000
     }
     beginCommunity("join", "", value)
     bridge.write(JSON.stringify({version: 1, id: communityRequestId, type: "join_community", input: value, generation: generation, instanceId: instanceId}) + "\n")
@@ -3590,6 +3592,9 @@ Item {
         if (communityRequestKind === "join" && shownCommunities.pendingInvite) pendingInviteInput = communityRequestInput
         communityRequestDone(communityRequestKind, true)
         if (communityRequestKind === "join" && joinCreatesIdentity) {
+          // Start the identity window after the helper has accepted the join,
+          // not when the user clicks Join. Relay discovery may take a while.
+          joinIdentityDeadline = Date.now() + 10000
           joinIdentityTimer.restart()
           tryCreateIdentityAfterJoin()
         }
