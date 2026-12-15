@@ -2029,7 +2029,7 @@ FocusScope {
                     Ui.Button {
                       objectName: "buzzCommunityHostedSignIn"
                       visible: communityRow.modelData.active && !!root.service
-                        && root.service.category === "relay_federated_identity_required"
+                        && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_unavailable"].indexOf(root.service.category) !== -1
                         && root.service.federatedIdentityAvailable
                       text: root.service && root.service.federatedIdentityBusy ? "Signing in…" : "Sign in"
                       tooltipText: "Sign in to this hosted Buzz community in your browser"

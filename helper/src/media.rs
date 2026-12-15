@@ -273,9 +273,18 @@ pub async fn fetch(
         GET_EXPIRY,
         now(),
     )?;
+    let federated_identity = crate::federated_identity::header(relay, keys).await?;
     private_dir(staging)?;
     let temp = staging.join(format!("{}.part", uuid::Uuid::new_v4()));
-    let result = stream_to(&temp, attachment, cap, &auth, progress).await;
+    let result = stream_to(
+        &temp,
+        attachment,
+        cap,
+        &auth,
+        federated_identity.as_ref(),
+        progress,
+    )
+    .await;
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }
@@ -286,6 +295,7 @@ async fn stream_to(
     attachment: &Attachment,
     cap: u64,
     auth: &str,
+    federated_identity: Option<&reqwest::header::HeaderValue>,
     progress: &AtomicU64,
 ) -> Result<(), &'static str> {
     use tokio::io::AsyncWriteExt;
@@ -296,12 +306,11 @@ async fn stream_to(
         .open(temp)
         .await
         .map_err(|_| STORAGE)?;
-    let mut response = client()?
-        .get(&attachment.url)
-        .header(AUTHORIZATION, auth)
-        .send()
-        .await
-        .map_err(|_| "relay_unavailable")?;
+    let mut request = client()?.get(&attachment.url).header(AUTHORIZATION, auth);
+    if let Some(header) = federated_identity {
+        request = request.header("Nostr-Federated-Identity", header);
+    }
+    let mut response = request.send().await.map_err(|_| "relay_unavailable")?;
     match response.status() {
         StatusCode::OK => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err("attachment_forbidden"),
@@ -828,19 +837,21 @@ pub async fn upload(
         300
     };
     let auth = authorization(keys, "upload", &hash, &server(relay)?, expiry, now())?;
+    let federated_identity = crate::federated_identity::header(relay, keys).await?;
     let url = format!("{origin}/upload");
     // The relay hashes what it receives; a file changed after hashing is refused.
     let body = reqwest::Body::from(tokio::fs::File::from_std(file));
-    let response = client()?
+    let mut request = client()?
         .put(url)
         .header(AUTHORIZATION, auth)
         .header("X-SHA-256", &hash)
         .header(reqwest::header::CONTENT_TYPE, mime)
         .header(reqwest::header::CONTENT_LENGTH, size)
-        .body(body)
-        .send()
-        .await
-        .map_err(|_| "relay_unavailable")?;
+        .body(body);
+    if let Some(header) = federated_identity {
+        request = request.header("Nostr-Federated-Identity", header);
+    }
+    let response = request.send().await.map_err(|_| "relay_unavailable")?;
     match response.status() {
         StatusCode::OK | StatusCode::CREATED => {}
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => return Err("attachment_forbidden"),

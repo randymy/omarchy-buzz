@@ -163,9 +163,23 @@ pub(crate) fn info_profile(
         .get("supported_nips")
         .and_then(|v| v.as_array())
         .is_some_and(|nips| nips.iter().any(|n| n.as_u64() == Some(43)));
+    // Hosted Buzz deployments have advertised this requirement in both the
+    // early top-level form and the newer NIP-11 limitation/profile shape.
+    // Accept either, but never infer it from an arbitrary object: only an
+    // explicit boolean means that the relay enforces NIP-FI.
     let federated_identity_required = doc
         .get("requires_nip_fi")
         .and_then(|value| value.as_bool())
+        .or_else(|| {
+            doc.get("limitation")
+                .and_then(|value| value.get("federated_identity"))
+                .and_then(|value| value.as_bool())
+        })
+        .or_else(|| {
+            doc.get("federated_identity")
+                .and_then(|value| value.get("required"))
+                .and_then(|value| value.as_bool())
+        })
         .unwrap_or(false);
     Ok(RelayProfile {
         signer,

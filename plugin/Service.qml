@@ -3113,7 +3113,8 @@ Item {
         "invite_forbidden", "attachment_unknown", "attachment_forbidden", "attachment_mismatch", "attachment_too_large", "attachment_invalid",
         "attachment_type_refused", "attachment_storage_unavailable", "status_invalid", "status_rate_limited", "status_rejected",
         "join_invalid", "join_rate_limited", "join_busy", "join_last", "join_full", "community_unknown", "name_invalid", "leave_owner",
-        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed"].indexOf(frame.category) !== -1) {
+        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed",
+        "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported"].indexOf(frame.category) !== -1) {
       if (instanceId === "" || frame.instanceId !== instanceId) return false
       if (!boundedString(frame.id, 128) || !/^ui-[0-9]+$/.test(frame.id) && !uuidValue(frame.id)) { fail("invalid_response"); return false }
       // Said plainly; the URL is never part of the answer.

@@ -27,6 +27,7 @@ use tokio::{
 use uuid::Uuid;
 
 const KEYRING_SERVICE: &str = "omarchy-buzz.federated-identity.v1";
+const AGENT_KEYRING_SERVICE: &str = "omarchy-buzz.federated-agent.v1";
 const ADAPTER_BASE: &str = "https://app.builderlab.xyz/api/goose";
 const CALLBACK_PATH: &str = "/omarchy-buzz/callback";
 const RESPONSE_BYTES: usize = 64 * 1024;
@@ -50,6 +51,26 @@ struct ExchangeResponse {
 #[serde(deny_unknown_fields)]
 struct SessionResponse {
     expires_at: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AgentGrant {
+    access_token: String,
+    owner_pubkey: String,
+    issuer: String,
+    expires_at: u64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AgentGrantResponse {
+    access_token: String,
+    issued_token_type: String,
+    token_type: String,
+    expires_in: u64,
+    nostr_owner_pubkey: String,
+    nip_fi_issuer: String,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +152,39 @@ fn clear_session(relay: &str, keys: &Keys) -> Result<(), &'static str> {
     }
 }
 
+fn agent_entry(relay: &str, keys: &Keys) -> Result<keyring::Entry, &'static str> {
+    keyring::Entry::new(
+        AGENT_KEYRING_SERVICE,
+        &format!("{}|{}", relay, keys.public_key().to_hex()),
+    )
+    .map_err(|_| "identity_unavailable")
+}
+
+fn load_grant(relay: &str, keys: &Keys) -> Result<Option<AgentGrant>, &'static str> {
+    let entry = agent_entry(relay, keys)?;
+    match entry.get_password() {
+        Ok(raw) => serde_json::from_str(&raw)
+            .map(Some)
+            .map_err(|_| "identity_invalid"),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("identity_unavailable"),
+    }
+}
+
+fn save_grant(relay: &str, keys: &Keys, grant: &AgentGrant) -> Result<(), &'static str> {
+    let raw = serde_json::to_string(grant).map_err(|_| "identity_unavailable")?;
+    agent_entry(relay, keys)?
+        .set_password(&raw)
+        .map_err(|_| "identity_unavailable")
+}
+
+fn clear_grant(relay: &str, keys: &Keys) -> Result<(), &'static str> {
+    match agent_entry(relay, keys)?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err("identity_unavailable"),
+    }
+}
+
 fn client() -> Result<Client, &'static str> {
     Client::builder()
         .no_proxy()
@@ -173,13 +227,19 @@ async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, &'static s
     {
         return Err("federated_identity_rejected");
     }
-    let bytes = response
-        .bytes()
+    let mut response = response;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
         .await
-        .map_err(|_| "federated_identity_unavailable")?;
-    (bytes.len() <= RESPONSE_BYTES)
-        .then_some(bytes.to_vec())
-        .ok_or("federated_identity_rejected")
+        .map_err(|_| "federated_identity_unavailable")?
+    {
+        if bytes.len().saturating_add(chunk.len()) > RESPONSE_BYTES {
+            return Err("federated_identity_rejected");
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(bytes)
 }
 
 fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'static str> {
@@ -279,6 +339,152 @@ async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &
         session_token: response.session_token,
         expires_at: response.expires_at,
     })
+}
+
+fn form_body(agent: &Keys, auth_tag: &str, session: &str) -> Vec<u8> {
+    url::form_urlencoded::Serializer::new(String::new())
+        .append_pair(
+            "grant_type",
+            "urn:ietf:params:oauth:grant-type:token-exchange",
+        )
+        .append_pair("subject_token", session)
+        .append_pair(
+            "subject_token_type",
+            "urn:nostr:params:oauth:token-type:nip-fa-session",
+        )
+        .append_pair(
+            "requested_token_type",
+            "urn:nostr:params:oauth:token-type:nip-fi-agent-grant",
+        )
+        .append_pair("agent_pubkey", &agent.public_key().to_hex())
+        .append_pair("owner_attestation", auth_tag)
+        .finish()
+        .into_bytes()
+}
+
+async fn obtain_agent_grant(
+    relay: &str,
+    owner: &Keys,
+    agent: &Keys,
+    auth_tag: &str,
+) -> Result<AgentGrant, &'static str> {
+    let session = load_session(relay, owner)?.ok_or("federated_identity_rejected")?;
+    let endpoint = format!("{ADAPTER_BASE}/v1/nip-fi/agent-grant");
+    let body = form_body(agent, auth_tag, &session.session_token);
+    let proof = nip98(agent, &endpoint, &body)?;
+    let response = client()?
+        .post(&endpoint)
+        .header("Nostr-Authorization", proof)
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if response.status() != StatusCode::OK {
+        return Err(match response.status() {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::BAD_REQUEST => {
+                "federated_identity_rejected"
+            }
+            _ => "federated_identity_unavailable",
+        });
+    }
+    let body = bounded_body(response).await?;
+    let response: AgentGrantResponse =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if response.access_token.trim().is_empty()
+        || response.issued_token_type != "urn:nostr:params:oauth:token-type:nip-fi-agent-grant"
+        || response.token_type != "N_A"
+        || response.expires_in == 0
+        || response.nostr_owner_pubkey != owner.public_key().to_hex()
+        || response.nip_fi_issuer.trim().is_empty()
+    {
+        return Err("federated_identity_rejected");
+    }
+    let grant = AgentGrant {
+        access_token: response.access_token,
+        owner_pubkey: response.nostr_owner_pubkey,
+        issuer: response.nip_fi_issuer,
+        expires_at: crate::config::now().saturating_add(response.expires_in),
+    };
+    save_grant(relay, agent, &grant)?;
+    Ok(grant)
+}
+
+async fn agent_assertion_with_grant(
+    relay: &str,
+    agent: &Keys,
+    grant: &AgentGrant,
+) -> Result<String, &'static str> {
+    let endpoint = format!("{ADAPTER_BASE}/v1/nip-fi/agent-assertion");
+    let body = serde_json::to_vec(&serde_json::json!({
+        "relay_url": relay_url(relay)?,
+        "nostr_pubkey": agent.public_key().to_hex(),
+    }))
+    .map_err(|_| "federated_identity_unavailable")?;
+    let proof = nip98(agent, &endpoint, &body)?;
+    let response = client()?
+        .post(&endpoint)
+        .bearer_auth(&grant.access_token)
+        .header("Nostr-Authorization", proof)
+        .header(CONTENT_TYPE, "application/json")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if response.status() != StatusCode::OK {
+        return Err(match response.status() {
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::BAD_REQUEST => {
+                "federated_identity_rejected"
+            }
+            _ => "federated_identity_unavailable",
+        });
+    }
+    let body = bounded_body(response).await?;
+    let response: AssertionResponse =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if response.nostr_pubkey != agent.public_key().to_hex()
+        || response.assertion.split('.').count() != 3
+        || response.expires_at <= crate::config::now().saturating_add(5)
+    {
+        return Err("federated_identity_rejected");
+    }
+    Ok(response.assertion)
+}
+
+/// Returns a fresh assertion for an enrolled agent key. The owner session is
+/// used only to obtain/refresh the adapter's agent grant; the relay assertion
+/// itself is always bound to the agent key.
+pub(crate) async fn agent_assertion(
+    relay: &str,
+    owner: &Keys,
+    agent: &Keys,
+    auth_tag: &str,
+) -> Result<String, &'static str> {
+    if !supported(relay) {
+        return Err("federated_identity_unsupported");
+    }
+    let grant = match load_grant(relay, agent)? {
+        Some(grant)
+            if grant.owner_pubkey == owner.public_key().to_hex()
+                && grant.expires_at > crate::config::now().saturating_add(5) =>
+        {
+            grant
+        }
+        _ => {
+            let _ = clear_grant(relay, agent);
+            obtain_agent_grant(relay, owner, agent, auth_tag).await?
+        }
+    };
+    match agent_assertion_with_grant(relay, agent, &grant).await {
+        Ok(assertion) => Ok(assertion),
+        Err("federated_identity_rejected") => {
+            let _ = clear_grant(relay, agent);
+            Err("federated_identity_rejected")
+        }
+        Err(error) => Err(error),
+    }
 }
 
 async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'static str> {
@@ -399,6 +605,21 @@ pub(crate) async fn assertion(relay: &str, keys: &Keys) -> Result<Option<String>
         return Err("federated_identity_rejected");
     }
     Ok(Some(response.assertion))
+}
+
+/// Header form used on protected relay HTTP requests. NIP-FI requires this
+/// assertion alongside the request's NIP-98 `Authorization` proof.
+pub(crate) async fn header(
+    relay: &str,
+    keys: &Keys,
+) -> Result<Option<reqwest::header::HeaderValue>, &'static str> {
+    let Some(assertion) = assertion(relay, keys).await? else {
+        return Ok(None);
+    };
+    let mut value = reqwest::header::HeaderValue::from_str(&format!("Bearer {assertion}"))
+        .map_err(|_| "federated_identity_rejected")?;
+    value.set_sensitive(true);
+    Ok(Some(value))
 }
 
 #[cfg(test)]

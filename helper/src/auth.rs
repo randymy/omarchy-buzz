@@ -160,6 +160,17 @@ pub(crate) async fn connect_attested(
     connect_attested_with_assertion(relay, keys, auth_tag, None).await
 }
 
+pub(crate) async fn connect_attested_for_owner(
+    relay: &str,
+    owner: &nostr::Keys,
+    agent: &nostr::Keys,
+    auth_tag: &str,
+) -> Result<NostrWsConnection, &'static str> {
+    let assertion =
+        crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?;
+    connect_attested_with_assertion(relay, agent, None, Some(&assertion)).await
+}
+
 async fn connect_attested_with_assertion(
     relay: &str,
     keys: &nostr::Keys,
