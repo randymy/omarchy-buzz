@@ -68,8 +68,7 @@ ShellRoot {
       throw new Error("Disconnected setup controls incorrect")
     if (!setupService.acceptFrame(setupFrame("status", 3, assist, "disconnected", "relay_federated_identity_required", "wss://fixture.example/", key))
         || setupService.statusLabel !== "Hosted sign-in required"
-        || setupService.setupInstructions.indexOf("Buzz account sign-in") === -1
-        || setupService.setupInstructions.indexOf("Buzz Desktop") === -1
+        || setupService.setupInstructions.indexOf("Sign in to this hosted community in your browser") === -1
         || setupService.reconnecting)
       throw new Error("Hosted federated-identity requirement was not explained")
     // A rejected sign-in explained by the relay's clock (`clock_skew`).
