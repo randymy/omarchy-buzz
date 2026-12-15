@@ -92,7 +92,7 @@ ShellRoot {
         if (test.stage === -1) { service.retry(); test.stage = 0; return }
         if (test.stage === 0 && service.connection === "unconfigured" && service.setupAssistAvailable && service.communitiesSupported) {
           // First setup is click-first: one field, one primary button and two links.
-          check(service.setupProvider === "join" && service.setupOnboarding, "Click-first setup is not active")
+          check(service.setupProvider === "join" && view.setupOnboarding, "Click-first setup is not active")
           var field = one("buzzSetupRelayUrl")
           check(field.text === "" && field.placeholderText === "Paste your invite link", "Fresh setup field was not empty")
           check(one("buzzSetupRelay").text === "Join" && !one("buzzSetupRelay").enabled, "Join button is wrong")
@@ -103,11 +103,11 @@ ShellRoot {
           check(view.subView === "setup-key" && shown("buzzExistingKeyCopy").length === 1 && shown("buzzExistingKeyDone").length === 1,
             "Existing-key view did not open")
           click("buzzHeaderBack")
-          check(view.subView === "" && service.setupOnboarding, "Existing-key view did not return to setup")
+          check(view.subView === "" && view.setupOnboarding, "Existing-key view did not return to setup")
           click("buzzSetupCreateLink")
           check(view.subView === "create-community" && shown("buzzSetupCreateOpen").length === 1, "Create-community link did not open")
           click("buzzHeaderBack")
-          check(view.subView === "" && service.setupOnboarding, "Create-community view did not return to setup")
+          check(view.subView === "" && view.setupOnboarding, "Create-community view did not return to setup")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "not a link")
           test.stage = 1
         } else if (test.stage === 1 && service.communityLocal === "failed") {
@@ -123,6 +123,11 @@ ShellRoot {
           test.stage = 3
         } else if (test.stage === 3 && service.connection === "authenticated" && service.catalogState === "ready") {
           check(service.joinSetup.state === "joined" && service.pendingInviteInput === "", "Invite not redeemed after the identity")
+          var setupRequests = test.requests().map(function(request) { return request.type })
+          check(setupRequests.filter(function(type) { return type === "create_identity" }).length === 1
+            && setupRequests.indexOf("join_community") < setupRequests.indexOf("create_identity")
+            && setupRequests.indexOf("create_identity") < setupRequests.indexOf("claim_invite"),
+            "Join did not create exactly one identity before redeeming the invite: " + setupRequests)
           check(service.selectedRoomId === "aaaaaaaa-0000-4000-8000-0000000000f1", "First room not selected")
           service.selectRoom("aaaaaaaa-0000-4000-8000-0000000000f2")
           service.agents.retry()
