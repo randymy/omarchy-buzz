@@ -349,15 +349,15 @@ pub async fn query(
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|_| "query_transport_unavailable")?;
-    let mut request = client
+    let mut http_request = client
         .post(url)
         .header(AUTHORIZATION, auth)
         .header(CONTENT_TYPE, "application/json")
         .body(body);
     if let Some(header) = federated_identity {
-        request = request.header("Nostr-Federated-Identity", header);
+        http_request = http_request.header("Nostr-Federated-Identity", header);
     }
-    let mut response = request.send().await.map_err(|e| {
+    let mut response = http_request.send().await.map_err(|e| {
         if e.is_timeout() {
             "query_timeout"
         } else {
