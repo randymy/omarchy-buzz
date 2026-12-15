@@ -170,9 +170,7 @@ pub(crate) async fn connect_attested_for_owner(
     // existing NIP-OA-only enrollment there; hosted communities additionally
     // require the agent's NIP-FI assertion.
     let assertion = if crate::federated_identity::supported(relay) {
-        Some(
-            crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?,
-        )
+        Some(crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?)
     } else {
         None
     };
