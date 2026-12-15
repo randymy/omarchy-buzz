@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as Controls
+import Quickshell
 import qs.Ui as Ui
 import qs.Commons
 import qs.Commons as Commons
@@ -332,6 +333,8 @@ FocusScope {
     property string fieldName: "buzzCommunityInput"
     property string buttonName: "buzzCommunityJoin"
     property string statusName: "buzzCommunityJoinStatus"
+    property bool setupMode: false
+    property bool showStatus: true
     property bool suggestDefault: false
     property string appliedSuggestion: ""
     property alias field: communityField
@@ -349,7 +352,7 @@ FocusScope {
         appliedSuggestion = suggestedValue
       }
     }
-    function submit() { if (canSubmit) service.joinCommunity(communityField.text) }
+    function submit() { if (canSubmit) service.joinCommunity(communityField.text, setupMode) }
     Component.onCompleted: applySuggestedValue()
     onSuggestedValueChanged: applySuggestedValue()
     Connections {
@@ -361,6 +364,7 @@ FocusScope {
     spacing: Style.space(4)
     Text {
       Layout.fillWidth: true
+      visible: !joinForm.setupMode
       text: joinForm.label
       textFormat: Text.PlainText
       elide: Text.ElideRight
@@ -378,15 +382,17 @@ FocusScope {
         Layout.fillWidth: true
         verticalPadding: Style.space(4)
         maximumLength: 4096
-        placeholderText: "https://community.example.com or paste an invite link"
+        placeholderText: joinForm.setupMode ? "Paste your invite link" : "https://community.example.com or paste an invite link"
         inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoPredictiveText
         onAccepted: joinForm.submit()
       }
       Ui.Button {
         objectName: joinForm.buttonName
-        text: "Join community"
+        text: joinForm.setupMode && joinForm.service && joinForm.service.communityBusy ? "Joining…"
+          : joinForm.setupMode ? "Join" : "Join community"
         tooltipText: "Join with this community URL or invite link"
         focusable: true
+        bordered: !joinForm.setupMode
         enabled: joinForm.canSubmit
         opacity: enabled ? 1 : 0.5
         onClicked: joinForm.submit()
@@ -395,7 +401,7 @@ FocusScope {
     Text {
       objectName: joinForm.statusName
       Layout.fillWidth: true
-      visible: text !== ""
+      visible: joinForm.showStatus && text !== ""
       // An older helper's first-setup outcome is shown by buzzSetupStatus.
       text: !joinForm.service || joinForm.legacy ? ""
         : joinForm.service.communityRequestKind === "join" ? joinForm.service.communityLabel : ""
@@ -514,6 +520,15 @@ FocusScope {
   property bool windowMode: true
   property alias recipientPickerExpanded: roomComposer.pickerExpanded
   readonly property bool connected: !!service && (service.sampleMode || service.connection === "authenticated")
+  readonly property bool setupOnboarding: !!service && !service.sampleMode && !connected
+    && service.setupAssistAvailable && service.communitiesSupported && service.identity === ""
+  readonly property bool setupResumeShown: setupOnboarding && service.relay !== "" && !setupUseDifferentInvite
+  property bool setupUseDifferentInvite: false
+  property string setupSubView: ""
+  onSetupOnboardingChanged: if (!setupOnboarding) {
+    setupUseDifferentInvite = false
+    setupSubView = ""
+  }
   // Agents (docs/AGENTS_SERVICE.md): shown only while the agent service is
   // connected and offers `agent_manager`. The editor replaces the room view;
   // the room, its drafts and any open thread come back unchanged.
@@ -752,6 +767,7 @@ FocusScope {
   readonly property string subView: settingsOpen ? "settings" : statusOpen ? "status"
     : communityView === "join" ? "join-community" : communityView === "create" ? "create-community"
     : communityView === "new-room" ? "new-room" : communityView === "room-settings" ? "room-settings"
+    : setupSubView === "existing-key" ? "setup-key"
     : agentEditorShown ? (agentEditorId === "" ? "new-agent" : "agent") : ""
   readonly property bool subViewOpen: subView !== ""
   readonly property string subViewTitle: {
@@ -761,12 +777,21 @@ FocusScope {
     if (subView === "create-community") return "Create a new community"
     if (subView === "new-room") return "New room"
     if (subView === "room-settings") return "Room settings"
+    if (subView === "setup-key") return "Use existing Buzz key"
     if (subView === "new-agent") return "New agent"
     if (subView === "agent") {
       var entry = agentService ? agentService.agent(agentEditorId) : null
       return entry && entry.name ? entry.name : "Agent"
     }
     return ""
+  }
+  function openExistingKeySetup() {
+    setupSubView = "existing-key"
+    communityView = ""
+    settingsOpen = false
+    statusOpen = false
+    Qt.callLater(function() { headerBack.forceActiveFocus() })
+    return true
   }
   // Focus after returning: the composer that is in use, else the panel itself.
   function focusRooms() {
@@ -783,6 +808,7 @@ FocusScope {
     statusAwaiting = false
     communityView = ""
     communityAwaiting = false
+    setupSubView = ""
     closeAgentEditor()
     focusRooms()
     return true
@@ -854,7 +880,7 @@ FocusScope {
   readonly property bool threadOpen: !agentEditorShown && !settingsOpen && !statusOpen && communityView === "" && !!service && service.threadRootId !== "" && service.threadRoot !== null
   // An open thread sits beside the room. Narrow windows give up the room list
   // first, then the room itself, so the thread always has a readable column.
-  readonly property bool showRooms: !threadOpen || width >= Style.space(1100)
+  readonly property bool showRooms: !setupOnboarding && (!threadOpen || width >= Style.space(1100))
   readonly property bool showTimeline: !threadOpen || width >= Style.space(640)
   readonly property var activeComposer: threadOpen && service.replyRootId !== "" ? threadComposer : roomComposer
   readonly property var mentionMatches: activeComposer.mentionMatches
@@ -1172,12 +1198,13 @@ FocusScope {
         id: headerBack
         objectName: "buzzHeaderBack"
         visible: root.subViewOpen
-        text: root.agentEditorShown ? (root.agentEditorId === "" ? "Cancel new agent"
+        text: root.subView === "setup-key" ? "← Back to setup" : root.agentEditorShown ? (root.agentEditorId === "" ? "Cancel new agent"
           : (agentEditor.dirty ? "Discard changes" : "← Back to agents")) : "← Back to rooms"
         tooltipText: root.agentEditorShown
           ? (root.agentEditorId === "" ? "Discard this new agent draft · Esc"
             : (agentEditor.dirty ? "Discard unsaved changes and return to the agent list · Esc"
               : "Return to the agent list · Esc"))
+          : root.subView === "setup-key" ? "Return to setup · Esc"
           : "Return to the room view · Esc"
         fontSize: Style.font.body * 1.15
         bordered: true
@@ -2873,7 +2900,7 @@ FocusScope {
           }
         }
         RowLayout {
-          visible: !root.welcomeShown
+          visible: !root.welcomeShown && !root.setupOnboarding
           Layout.fillWidth: true
           spacing: Style.space(8)
           Text {
@@ -2963,7 +2990,160 @@ FocusScope {
           font.pixelSize: Style.font.caption
         }
         ColumnLayout {
-          visible: !root.connected
+          id: setupOnboardingView
+          objectName: "buzzSetupOnboarding"
+          visible: root.setupOnboarding && root.setupSubView === ""
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          Layout.maximumWidth: Style.space(680)
+          Layout.alignment: Qt.AlignHCenter
+          spacing: Style.space(10)
+          Item { Layout.fillHeight: true }
+          OnboardingHero {
+            objectName: "buzzSetupHero"
+            title: "Join your team on Buzz"
+          }
+          CommunityJoinForm {
+            id: clickFirstJoinForm
+            objectName: "buzzSetupJoinForm"
+            service: root.service
+            fieldName: "buzzSetupRelayUrl"
+            buttonName: "buzzSetupRelay"
+            statusName: "buzzSetupJoinStatus"
+            setupMode: true
+            showStatus: false
+            visible: !root.setupResumeShown
+          }
+          ColumnLayout {
+            objectName: "buzzSetupResume"
+            visible: root.setupResumeShown
+            Layout.fillWidth: true
+            spacing: Style.space(6)
+            Text {
+              Layout.fillWidth: true
+              text: "Continue joining " + root.communityHost
+              textFormat: Text.PlainText
+              horizontalAlignment: Text.AlignHCenter
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body * 1.15
+              font.bold: true
+            }
+            Ui.Button {
+              objectName: "buzzCreateIdentity"
+              Layout.alignment: Qt.AlignHCenter
+              text: "Continue"
+              tooltipText: "Create an identity on this device and continue"
+              focusable: true
+              bordered: false
+              enabled: !!root.service && root.service.canCreateIdentity
+              opacity: enabled ? 1 : 0.5
+              onClicked: if (root.service) root.service.createIdentity()
+            }
+            Ui.Button {
+              objectName: "buzzSetupDifferentInvite"
+              Layout.alignment: Qt.AlignHCenter
+              text: "Use a different invite"
+              tooltipText: "Enter a different community URL or invite link"
+              focusable: true
+              bordered: false
+              onClicked: root.setupUseDifferentInvite = true
+            }
+          }
+          RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Style.space(8)
+            Ui.Button {
+              objectName: "buzzSetupCreateLink"
+              text: "No invite? Create a community"
+              tooltipText: "Create a community at buzz.xyz"
+              focusable: true
+              bordered: false
+              onClicked: root.openCommunityView("create")
+            }
+            Text {
+              text: "·"
+              textFormat: Text.PlainText
+              color: Commons.Color.foreground
+              opacity: 0.5
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+            Ui.Button {
+              objectName: "buzzSetupExistingKeyLink"
+              text: "I already have a Buzz key"
+              tooltipText: "Enroll an existing Buzz identity"
+              focusable: true
+              bordered: false
+              onClicked: root.openExistingKeySetup()
+            }
+          }
+          Text {
+            objectName: "buzzSetupError"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: root.service ? root.service.setupErrorText : ""
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Item { Layout.fillHeight: true }
+        }
+        ColumnLayout {
+          objectName: "buzzExistingKeyView"
+          visible: root.subView === "setup-key"
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          Layout.maximumWidth: Style.space(560)
+          Layout.alignment: Qt.AlignHCenter
+          spacing: Style.space(10)
+          Item { Layout.fillHeight: true }
+          Text {
+            Layout.fillWidth: true
+            text: "omarchy-buzz setup identity enroll"
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            selectByMouse: true
+          }
+          Ui.Button {
+            objectName: "buzzExistingKeyCopy"
+            Layout.alignment: Qt.AlignHCenter
+            text: "Copy"
+            tooltipText: "Copy the enrollment command"
+            focusable: true
+            bordered: false
+            onClicked: Quickshell.clipboardText = "omarchy-buzz setup identity enroll"
+          }
+          Text {
+            Layout.fillWidth: true
+            text: "The terminal prompt is hidden. Never paste a private key here."
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: Commons.Color.foreground
+            opacity: 0.7
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Ui.Button {
+            objectName: "buzzExistingKeyDone"
+            Layout.alignment: Qt.AlignHCenter
+            text: "Done, check again"
+            tooltipText: "Retry the Buzz connection"
+            focusable: true
+            bordered: false
+            onClicked: { if (root.service) root.service.retry(); root.backToRooms() }
+          }
+          Item { Layout.fillHeight: true }
+        }
+        ColumnLayout {
+          visible: !root.connected && !root.setupOnboarding
           Layout.fillWidth: true
           spacing: Style.space(8)
           OnboardingHero {
@@ -3034,7 +3214,7 @@ FocusScope {
           Connections {
             target: root.service
             // Show the helper's saved relay once, without overwriting typing.
-            function onRelayChanged() { if (root.service.relay && !setupJoinForm.field.activeFocus) setupJoinForm.field.text = root.service.relay }
+            function onRelayChanged() { if (!root.setupOnboarding && root.service.relay && !setupJoinForm.field.activeFocus) setupJoinForm.field.text = root.service.relay }
           }
           ColumnLayout {
             Layout.fillWidth: true

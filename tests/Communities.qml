@@ -91,35 +91,35 @@ ShellRoot {
         if (test.ticks > 280) throw new Error("Communities timed out at stage " + test.stage + " " + service.connection + " " + service.communityLocal)
         if (test.stage === -1) { service.retry(); test.stage = 0; return }
         if (test.stage === 0 && service.connection === "unconfigured" && service.setupAssistAvailable && service.communitiesSupported) {
-          // First setup: Join an existing community is the default, with Desktop's copy.
-          check(service.setupProvider === "join" && one("buzzSetupJoinOption").selected && !one("buzzSetupCreateOption").selected, "Join is not the default")
-          check(one("buzzSetupJoinDescription").text === "Use the community URL or invite link you received.", "Join description wrong")
+          // First setup is click-first: one field, one primary button and two links.
+          check(service.setupProvider === "join" && service.setupOnboarding, "Click-first setup is not active")
           var field = one("buzzSetupRelayUrl")
-          check(field.text === test.omarchyCommunity && field.placeholderText === test.placeholder, "Omarchy community was not prefilled")
-          check(one("buzzSetupRelay").text === "Join community" && one("buzzSetupRelay").enabled, "Default community is not ready to join")
+          check(field.text === "" && field.placeholderText === "Paste your invite link", "Fresh setup field was not empty")
+          check(one("buzzSetupRelay").text === "Join" && !one("buzzSetupRelay").enabled, "Join button is wrong")
+          check(shown("buzzSetupCreateLink").length === 1 && shown("buzzSetupExistingKeyLink").length === 1, "Quiet setup links missing")
+          check(shown("buzzAgentRow").length === 0 && shown("buzzAccount").length === 0, "Sidebar was shown before connection")
           check(shown("buzzCreateIdentity").length === 0, "Identity offered before a community")
-          // Create a new community: the buzz.xyz step, then the same join field.
-          click("buzzSetupCreateOption")
-          check(service.setupProvider === "create" && shown("buzzSetupRelayUrl").length === 0, "Create did not replace the join form")
-          check(one("buzzSetupCreateDescription").text.indexOf("buzz.xyz") !== -1
-            && one("buzzSetupCreateDescription").text.indexOf("cannot create one itself") !== -1, "Create explanation wrong")
-          click("buzzSetupCreateOpen")
-          check(test.opened.length === 1 && test.opened[0] === "https://buzz.xyz", "buzz.xyz not opened: " + test.opened)
-          check(one("buzzSetupCreateInput").placeholderText === test.placeholder && !one("buzzSetupCreateJoin").enabled, "Create's join field wrong")
-          click("buzzSetupJoinOption")
+          click("buzzSetupExistingKeyLink")
+          check(view.subView === "setup-key" && shown("buzzExistingKeyCopy").length === 1 && shown("buzzExistingKeyDone").length === 1,
+            "Existing-key view did not open")
+          click("buzzHeaderBack")
+          check(view.subView === "" && service.setupOnboarding, "Existing-key view did not return to setup")
+          click("buzzSetupCreateLink")
+          check(view.subView === "create-community" && shown("buzzSetupCreateOpen").length === 1, "Create-community link did not open")
+          click("buzzHeaderBack")
+          check(view.subView === "" && service.setupOnboarding, "Create-community view did not return to setup")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "not a link")
           test.stage = 1
         } else if (test.stage === 1 && service.communityLocal === "failed") {
-          check(service.communityCategory === "join_invalid" && one("buzzSetupJoinStatus").text === "Please enter a valid invite link or community URL",
+          check(service.communityCategory === "join_invalid" && one("buzzSetupError").text === "That link doesn't look right. Paste the whole invite link.",
             "Invalid input not explained: " + service.communityLabel)
           check(!service.sessionFailed, "A refusal ended the session")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "  https://first.example/invite/" + test.code + "  ")
-          check(service.communityBusy && one("buzzSetupJoinStatus").text === "Joining…", "Joining state not shown")
+          check(service.communityBusy && one("buzzSetupRelay").text === "Joining…", "Joining state not shown")
           test.stage = 2
         } else if (test.stage === 2 && service.relay === test.first && service.communityLocal === "idle") {
-          // Saved without an identity: create one, then the invite is redeemed by itself.
+          // Saved without an identity: Join creates one, then the invite is redeemed by itself.
           check(service.pendingInviteInput === "https://first.example/invite/" + test.code, "Invite not kept for after the identity")
-          click("buzzCreateIdentity")
           test.stage = 3
         } else if (test.stage === 3 && service.connection === "authenticated" && service.catalogState === "ready") {
           check(service.joinSetup.state === "joined" && service.pendingInviteInput === "", "Invite not redeemed after the identity")

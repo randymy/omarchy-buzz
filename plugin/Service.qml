@@ -894,7 +894,7 @@ Item {
   readonly property string barLabel: sampleMode ? "TEST" : category === "clock_skew" && connection !== "authenticated" ? "Clock" : reconnecting ? "Reconnecting" : ({unconfigured: "Setup", connecting: "Connecting", authenticated: "Connected", identity_locked: "Locked", disconnected: "Offline", unavailable: "Error"})[connection] || "Error"
   readonly property string barSymbol: sampleMode ? "T" : category === "clock_skew" && connection !== "authenticated" ? "!" : reconnecting ? "…" : ({unconfigured: "?", connecting: "…", authenticated: "✓", identity_locked: "!", disconnected: "○", unavailable: "!"})[connection] || "!"
   readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : ["relay_federated_identity_required", "federated_identity_rejected"].indexOf(category) !== -1 ? "Hosted sign-in required" : category === "federated_identity_unavailable" ? "Hosted sign-in unavailable" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
-    unconfigured: "Setup required", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
+    unconfigured: "", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
       : noRoomsJoined && selectedRoom === null ? "Authenticated · no rooms joined yet" : "Authenticated · history unavailable",
     identity_locked: "Identity locked", disconnected: "Disconnected", unavailable: "Helper unavailable"
   })[connection] || "Unavailable"
@@ -1258,6 +1258,11 @@ Item {
   property string communityInstance: ""
   // First setup saved a community from an invite link: redeemed once the identity exists.
   property string pendingInviteInput: ""
+  // A Join click may authorize one identity creation after the helper accepts
+  // the community. This intent is short-lived and scoped to one bridge instance.
+  property bool joinCreatesIdentity: false
+  property string joinIdentityInstance: ""
+  property double joinIdentityDeadline: 0
   property string communityNotice: ""
   property var sampleCommunities: [
     {relay: "wss://sample.example/", name: "Sample", host: "sample.example", active: true, hint: null},
@@ -1314,6 +1319,18 @@ Item {
     if (communityLocal === "sending" || communityBusy) return ({join: "Joining…", "switch": "Switching…", rename: "Saving…", leave: "Leaving…"})[communityRequestKind] || "Working…"
     return ""
   }
+  readonly property string setupErrorText: {
+    if (communityLocal === "failed") return ({
+      join_invalid: "That link doesn't look right. Paste the whole invite link.",
+      join_rejected: "This community needs an invite. Ask an admin for one.",
+      join_rate_limited: "Too many tries. Wait a minute, then click Join again.",
+      relay_unavailable: "Can't reach that community. Check the link and try again.",
+      identity_unavailable: "Your keyring is locked. Unlock it, then click Join again.",
+      config_unavailable: "Buzz could not save this community. Try again."
+    })[communityCategory] || "That did not work. Try again."
+    if (setupState === "failed") return setupCategoryLabel
+    return ""
+  }
   readonly property string communityNoticeLabel: communityNotice === "already_absent"
     ? "Community removed — You were no longer a member, so Buzz removed the community from this device." : ""
   function communityRelayValue(value) { return typeof value === "string" && value.length <= 2048 && /^wss?:\/\/[^\s@\/?#]+\/$/.test(value) }
@@ -1332,6 +1349,7 @@ Item {
   }
   function loseCommunity() {
     communityTimeout.stop()
+    cancelJoinIdentity()
     if (communityLocal === "sending") { communityLocal = "idle"; communityCategory = "" }
     communityRequestId = ""
   }
@@ -1341,7 +1359,7 @@ Item {
     communityCategory = ""
     communityNotice = ""
   }
-  function joinCommunity(text) {
+  function joinCommunity(text, createIdentityAfterJoin) {
     var value = typeof text === "string" ? text.trim() : ""
     if (!value) return false
     if (!canJoinCommunity) {
@@ -1350,9 +1368,39 @@ Item {
       return false
     }
     if (value.length > 4096 || value.indexOf("\u0000") !== -1) { communityLocal = "failed"; communityRequestKind = "join"; communityCategory = "join_invalid"; return false }
+    cancelJoinIdentity()
+    if (createIdentityAfterJoin === true && identity === "") {
+      joinCreatesIdentity = true
+      joinIdentityInstance = instanceId
+      joinIdentityDeadline = Date.now() + 10000
+    }
     beginCommunity("join", "", value)
     bridge.write(JSON.stringify({version: 1, id: communityRequestId, type: "join_community", input: value, generation: generation, instanceId: instanceId}) + "\n")
     return true
+  }
+  function cancelJoinIdentity() {
+    joinIdentityTimer.stop()
+    joinCreatesIdentity = false
+    joinIdentityInstance = ""
+    joinIdentityDeadline = 0
+  }
+  function tryCreateIdentityAfterJoin() {
+    if (!joinCreatesIdentity) { joinIdentityTimer.stop(); return false }
+    if (identity !== "" || sessionFailed || instanceId !== joinIdentityInstance) {
+      cancelJoinIdentity()
+      return false
+    }
+    if (canCreateIdentity) {
+      cancelJoinIdentity()
+      return createIdentity()
+    }
+    if (Date.now() >= joinIdentityDeadline) {
+      cancelJoinIdentity()
+      communityLocal = "failed"
+      communityCategory = "identity_unavailable"
+      return false
+    }
+    return false
   }
   function switchCommunity(relay) {
     if (sampleMode) {
@@ -3144,6 +3192,7 @@ Item {
       if (frame.id === communityRequestId && communityLocal === "sending") {
         // Refused, failed, or the helper lost the request; nothing is assumed saved.
         communityTimeout.stop()
+        cancelJoinIdentity()
         communityLocal = "failed"
         communityCategory = communityCategories.indexOf(frame.category) !== -1 ? frame.category : "join_busy"
         communityRequestId = ""
@@ -3540,6 +3589,10 @@ Item {
         // First setup with an invite link: redeem it once the identity exists.
         if (communityRequestKind === "join" && shownCommunities.pendingInvite) pendingInviteInput = communityRequestInput
         communityRequestDone(communityRequestKind, true)
+        if (communityRequestKind === "join" && joinCreatesIdentity) {
+          joinIdentityTimer.restart()
+          tryCreateIdentityAfterJoin()
+        }
         var arrived = activeCommunity
         if (arrived && identity !== "" && !shownCommunities.pendingInvite) {
           if (communityRequestKind === "switch") communityArrived("switched", arrived.name)
@@ -3647,6 +3700,7 @@ Item {
   }
   function retry() {
     if (sampleMode) return
+    cancelJoinIdentity()
     if (agentService.autoConnect) agentService.retry()
     if (!sessionFailed && bridge.running && instanceId !== "") send("retry_connection")
     else startBridge()
@@ -3821,9 +3875,20 @@ Item {
     // Beyond the helper's own 120-second bound for a join or a leave.
     interval: 130000
     onTriggered: {
-      if (root.communityLocal === "sending") { root.communityLocal = "failed"; root.communityCategory = "join_busy"; root.communityRequestDone(root.communityRequestKind, false) }
+      if (root.communityLocal === "sending") {
+        root.cancelJoinIdentity()
+        root.communityLocal = "failed"
+        root.communityCategory = "join_busy"
+        root.communityRequestDone(root.communityRequestKind, false)
+      }
       root.communityRequestId = ""
     }
+  }
+  Timer {
+    id: joinIdentityTimer
+    interval: 100
+    repeat: true
+    onTriggered: root.tryCreateIdentityAfterJoin()
   }
   Timer {
     id: statusTimeout
