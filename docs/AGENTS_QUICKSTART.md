@@ -59,21 +59,23 @@ agents. You also need a working Secret Service (keyring); agents need
 or the ready-made message (each has **Copy**). Only the relay's owner or admins
 can create invites.
 
-**You** click **Buzz · Setup** in the top bar. Choose **Join an existing
-community**, paste the community URL or invite link, and click **Join community**.
-The Omarchy community URL is prefilled:
+**You** click **Buzz · Setup** in the top bar. Paste a community URL or invite
+link and click **Join**. The Omarchy community URL is the default destination
+when available:
 `https://omarchy-plugin.communities.buzz.xyz`.
 
-Choose **Create a new identity on this device**, or enroll an existing identity:
+If you already have an identity, choose **I already have a Buzz key** and
+enroll it:
 
 ```bash
 omarchy-buzz setup identity enroll
 ```
 
-The terminal prompt is hidden. Never paste a private key into the panel. If the
-community requires an invite, redeem it and accept the terms. Then click **Sign
-in with Buzz** and finish the browser login. The invite makes you a community
-member; it does not add you to a room.
+The terminal prompt is hidden. Never paste a private key into the panel. If no
+identity exists, Buzz creates one after Join. If the community requires an
+invite, redeem it and accept the terms. Then click **Sign in with Buzz** and
+finish the browser login. The invite makes you a community member; it does not
+add you to a room.
 
 You land on "Welcome to <community>": **Pick a room to get started.** Open rooms
 join with one click and no approval. A private room needs someone already in it

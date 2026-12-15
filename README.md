@@ -25,18 +25,21 @@ Buzz for Omarchy provides a native Buzz bar widget and panel.
    ```
 
 4. Click **Buzz · Setup** in the top bar.
-5. Choose **Join an existing community**. The Omarchy community URL is prefilled:
+5. Paste an invite link or community URL, then click **Join**. The Omarchy
+   community URL is the default destination when available:
    `https://omarchy-plugin.communities.buzz.xyz`.
-6. Choose **Create a new identity on this device**, or enroll an existing identity in a terminal:
+6. If you already have a Buzz identity, choose **I already have a Buzz key**
+   and enroll it in a terminal:
 
    ```bash
    omarchy-buzz setup identity enroll
    ```
 
    The terminal prompt is hidden. Never paste a private key into the panel.
-7. Redeem an invite if the community requires one, then accept its terms.
-8. Click **Sign in with Buzz** and finish the browser login.
-9. Choose a room.
+7. If no identity exists, Buzz creates one on this device after Join.
+8. Redeem an invite if the community requires one, then accept its terms.
+9. Click **Sign in with Buzz** when prompted and finish the browser login.
+10. Choose a room.
 
 The helper stores the identity in the Linux Secret Service. Plugin removal does
 not remove the helper, configuration, identity, or agent services.
