@@ -1,8 +1,17 @@
 # PRD: Buzz for Omarchy — quiet onboarding and desktop-style agent UX
 
 **Status:** In implementation — PR #27
-**Date:** 2026-12-14
+**Date:** 2026-12-15
 **Scope:** Product, UX and staged implementation plan
+
+**Implementation baseline:** this PR continues on
+`codex/desktop-onboarding-redesign` at `fde2b6e`, targeting `main` at
+`b822292`. The branch includes the reviewed hosted-community browser sign-in
+flow; do not regress it while replacing first-run setup. The current setup
+slice is panel-only; no helper/Rust change is expected.
+
+The click-first setup in Section 7 supersedes the older setup choices in this
+document. The account-menu community join flow remains separate.
 
 ## 1. Product decision
 
@@ -129,27 +138,60 @@ implementation detail:
 The initial panel is a focused surface, not the full room layout. Progress by
 replacing the current card rather than adding explanatory panels.
 
-### 7.1 Start
+### 7.1 First-run community setup — click first
 
-Pre-fill the join destination with the Omarchy community
-`https://omarchy-plugin.communities.buzz.xyz`. The user can submit it
-immediately or replace it with an invite link or another relay.
+The first-run setup view is a focused surface, not the normal room layout.
+It has one field, one primary button and two quiet links:
 
-Show two large choices:
+- Title: **Join your team on Buzz**.
+- Field placeholder: **Paste your invite link**.
+- Primary button: **Join**. Enter submits the same action.
+- Link: **No invite? Create a community**. Opens the existing browser hand-off
+  view for buzz.xyz.
+- Link: **I already have a Buzz key**. Opens a small view with the fixed
+  command `omarchy-buzz setup identity enroll`, a Copy button and
+  **Done, check again**. The private-key warning appears only in that view.
 
-- **Buzz Official**
-- **Custom relay**
+Hide the sidebar, agents, rooms, account footer, retry button and setup
+paragraphs until the user is connected. Keep the header status empty while
+unconfigured. Show one short error line only after a failed action.
 
-The card communicates the difference through the destination and input shape. A
-custom relay card reveals one URL/invite field only after selection. Do not show
-WebSocket terminology, NIP terminology, helper paths or systemd.
+The field accepts invite links and community URLs. A bare invite code is valid
+only when a relay is already configured, so it remains supported in the
+account-menu join view rather than being promised on a fresh setup screen.
+Do not expose `wss://`, NIP terminology, helper paths or systemd in the primary
+surface.
 
-Primary action: **Connect**.
+### 7.2 Join flow and identity rules
 
-If a prerequisite is missing, show one actionable missing state and one action.
-Do not show a setup essay.
+On **Join**:
 
-### 7.2 Connect
+1. Send `join_community` with the field text.
+2. If no identity exists and the join succeeds, create exactly one identity
+   automatically. The Join click is the explicit user action authorizing this
+   local identity creation.
+3. Redeem a saved invite after the identity exists.
+4. Show community terms and require **I agree** when required.
+5. Return to the first room or open-room picker after the helper reports the
+   joined state.
+
+If an identity already exists, Join must not create one. Retry, reconnect,
+panel reopen and helper restart must never create one. Preserve the field text
+and show a short error for invalid links, rejected joins, rate limits,
+   unavailable relays and locked identity storage.
+
+### 7.3 Fresh setup versus resume
+
+Fresh setup starts with an empty field. If a previous attempt saved a relay but
+has no identity, show **Continue joining <host>** as the primary resume action
+and a quiet **Use a different invite** link that returns to the empty field.
+The resume action creates an identity only after that click.
+
+Use an explicit first-run predicate rather than `!connected` alone. A
+temporary relay disconnect must keep the existing room/sidebar state and show
+reconnection UI, not replace the app with onboarding.
+
+### 7.4 Connected room
 
 After connection, show available rooms as visual rows. Selecting a room is the
 action; no progress prose is needed.
@@ -159,7 +201,7 @@ Primary action: **Continue**.
 Terms, invite acceptance and sign-in remain explicit user actions. Technical
 details are behind an info/details icon.
 
-### 7.3 Create agent
+### 7.5 Create agent
 
 Use a compact card with an immediate visual preview:
 
@@ -177,7 +219,7 @@ readiness. The user can change them without leaving the flow.
 
 Primary action: **Create agent**.
 
-### 7.4 Start automatically
+### 7.6 Start automatically
 
 After successful enrollment, start the Omarchy runner immediately. The
 **Start at login** toggle controls future Omarchy logins; it does not change the
@@ -197,7 +239,7 @@ Lifecycle contract:
 - A runner that crashes may be restarted by its supervised service, but the UI
   must report the crash/restart state rather than silently calling it ready.
 
-### 7.5 Success
+### 7.7 Success
 
 When enrollment and startup succeed:
 
@@ -343,29 +385,27 @@ start_agent. It never exposes an arbitrary command field.
 Gemini should use a fixed verified launcher, not screen scraping or a prompt
 wrapper. See [Gemini ACP mode](https://github.com/google-gemini/gemini-cli/blob/main/docs/cli/acp-mode.md).
 
-### Phase D
+### Phase D — hosted community support
 
-- Hosted Buzz community compatibility through the relay's federated-identity
-  (NIP-FI) sign-in flow.
+The current branch includes the reviewed browser handoff for hosted Buzz
+communities that require a short-lived federated-identity assertion before the
+WebSocket upgrade. The panel shows **Sign in with Buzz** only when the helper
+reports that requirement; account tokens stay in the browser/helper boundary,
+not in QML, command arguments or relay messages.
 
-The helper currently supports ordinary NIP-42 relay authentication, but hosted
-Buzz communities may require a short-lived federated-identity assertion before
-the WebSocket upgrade. Until the plugin has a reviewed browser/account handoff
-for obtaining and refreshing that assertion, it must detect the relay's public
-requirement and stop retrying with a clear recovery state. It must not present
-the condition as a network outage or ask users to recreate their Buzz identity.
+Keep these guarantees while changing onboarding:
 
-Acceptance for the full phase:
-
-- onboarding can open the hosted sign-in flow without exposing account tokens to
-  QML, the helper command line, logs or relay messages;
-- the helper sends the assertion only to the intended relay origin and refreshes
-  it before expiry;
+- the assertion is sent only to the intended relay origin and is refreshed by
+  the helper before expiry;
 - reconnect, community switching, invite claims, media and agent enrollment
   preserve the same origin and identity binding;
-- expired, missing and rejected assertions have distinct, actionable states;
-- a hosted community works from the Omarchy plugin without requiring users to
-  switch to Buzz Desktop.
+- expired, missing and rejected assertions have distinct recovery states;
+- hosted communities work from the Omarchy plugin without requiring Buzz
+  Desktop.
+
+The first-run redesign must leave this flow available after Join creates a new
+identity. It must not treat hosted identity requirements as a network outage or
+ask users to recreate their Buzz identity.
 
 The UI should answer “what drives this agent?” with the harness card and “where
 does it run?” with the Omarchy runner icon/details. Do not present “Local” as a
@@ -417,12 +457,21 @@ harness.
 
 ### Onboarding
 
+- A new user can paste an invite or community URL and click **Join** without
+  first understanding identities, relays or helper services.
+- A fresh setup surface contains exactly one field, one primary Join button and
+  two quiet links; no sidebar, account footer, Retry button or tutorial prose.
+- A saved relay with no identity shows a distinct resume action rather than
+  silently repopulating the fresh setup field.
 - A prepared user can connect, choose a room, create an agent and see it active
   without reading documentation.
-- The prepared-machine path is at most four focused views: connect, room,
-  create agent and success; each view has one primary action.
 - Every screen has one obvious action.
 - No onboarding screen contains a tutorial paragraph or feature list.
+- Join with no identity sends one `join_community`, then one
+  `create_identity`, then redeems any saved invite. Join with an identity never
+  sends `create_identity`.
+- Retry, reconnect, panel reopen and helper restart never create an identity.
+- Hosted sign-in remains available after automatic identity creation.
 - Setup closes automatically after successful enrollment and startup.
 - Instructions survive failed enrollment, sign-in, reconnect and navigation.
 - Provider sign-in and model probes are clearly bounded actions.
@@ -470,18 +519,31 @@ harness.
 
 ## 15. Implementation sequence
 
-1. Freeze the current agent/service model and write migration fixtures.
-2. Define the icon/state matrix and evidence API.
-3. Build the minimal onboarding shell with fixture data and no backend changes.
-4. Replace agent-list status text with the icon system and accessible tooltips.
-5. Replace ASCII avatars in primary surfaces with graphical identity marks.
-6. Auto-enroll/start on successful creation and close setup.
-7. Reconcile systemd state on app open and login without duplicate starts.
-8. Preserve room content through history/reply failures.
-9. Move Claude Code and Codex behind the harness descriptor catalog.
-10. Validate the prepared-machine flow on the Omarchy vMachine.
-11. Add Goose after bundle/auth validation.
-12. Run the Gemini ACP compatibility spike; integrate only if all gates pass.
+### First-run setup slice
+
+1. Add a synthetic first-run fixture for the one-field, one-click surface.
+2. Add an explicit setup predicate so transient disconnects do not look like
+   first-run onboarding.
+3. On successful Join with no identity, trigger exactly one guarded
+   `create_identity`; preserve failure and reconnect boundaries.
+4. Add the saved-relay resume view and the existing-key sub-view.
+5. Replace the current setup layout, hide pre-connection sidebar content and
+   keep hosted **Sign in with Buzz** available when required.
+6. Update onboarding/community tests, security/join docs and the checkpoint.
+
+### Agent and lifecycle work
+
+7. Freeze the current agent/service model and write migration fixtures.
+8. Define the icon/state matrix and evidence API.
+9. Replace agent-list status text with the icon system and accessible tooltips.
+10. Replace ASCII avatars in primary surfaces with graphical identity marks.
+11. Auto-enroll/start on successful agent creation and close setup.
+12. Reconcile systemd state on app open and login without duplicate starts.
+13. Preserve room content through history/reply failures.
+14. Move Claude Code and Codex behind the harness descriptor catalog.
+15. Validate the prepared-machine flow on the Omarchy vMachine.
+16. Add Goose after bundle/auth validation.
+17. Run the Gemini ACP compatibility spike; integrate only if all gates pass.
 
 ## 16. Concrete visual target
 
