@@ -341,7 +341,8 @@ FocusScope {
     // Older helpers (no `communities`) take a relay address in first setup.
     readonly property bool legacy: !!service && !service.communitiesSupported && !service.sampleMode
     readonly property bool canSubmit: !!service && communityField.text.trim() !== ""
-      && (legacy ? service.setupAssistAvailable && service.setupState !== "sending" : service.canJoinCommunity)
+      && (legacy ? service.setupAssistAvailable && service.setupState !== "sending"
+        : service.canJoinCommunity && (!setupMode || service.setupState !== "sending"))
     readonly property string suggestedValue: service && service.relay !== "" ? service.relay
       : service && legacy ? service.defaultCommunityRelay : service ? service.defaultCommunityUrl : ""
     function applySuggestedValue() {
