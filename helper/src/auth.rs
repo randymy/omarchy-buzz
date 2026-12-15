@@ -168,7 +168,13 @@ pub(crate) async fn connect_attested_for_owner(
 ) -> Result<NostrWsConnection, &'static str> {
     let assertion =
         crate::federated_identity::agent_assertion(relay, owner, agent, auth_tag).await?;
-    connect_attested_with_assertion(relay, agent, None, Some(&assertion)).await
+    let tag = nostr::Tag::parse(
+        buzz_sdk::nip_oa::parse_auth_tag(auth_tag)
+            .map_err(|_| "federated_identity_rejected")?
+            .as_slice(),
+    )
+    .map_err(|_| "federated_identity_rejected")?;
+    connect_attested_with_assertion(relay, agent, Some(&tag), Some(&assertion)).await
 }
 
 async fn connect_attested_with_assertion(

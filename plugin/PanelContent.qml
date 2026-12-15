@@ -1214,6 +1214,7 @@ FocusScope {
         objectName: "buzzHeaderStatus"
         Layout.fillWidth: true
         text: !root.service ? "Service unavailable" : root.service.sampleMode ? "Sample data"
+          : root.service.federatedIdentityLabel !== "" ? root.service.federatedIdentityLabel
           : (root.service.sendSupported || root.service.connection !== "authenticated" ? "" : "Read-only · ") + root.service.statusLabel
         textFormat: Text.PlainText
         elide: Text.ElideRight
