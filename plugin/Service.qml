@@ -939,7 +939,7 @@ Item {
   property bool publicKeyCopied: false
   readonly property bool setupAssistAvailable: setupAssistSupported && !sampleMode && !sessionFailed && instanceId !== ""
     && ["unconfigured", "disconnected", "unavailable"].indexOf(connection) !== -1 && category !== "identity_access_pending"
-  readonly property bool identitySetupAvailable: setupAssistAvailable && connection === "unconfigured" && relay !== ""
+  readonly property bool identitySetupAvailable: setupAssistAvailable && ["unconfigured", "disconnected", "unavailable"].indexOf(connection) !== -1 && relay !== ""
     && (identity === "" || category === "identity_missing")
   // Only a relay without an identity can take a new one; the helper refuses otherwise.
   readonly property bool canCreateIdentity: identitySetupAvailable && identity === "" && setupState !== "sending"
