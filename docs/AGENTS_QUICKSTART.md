@@ -1,9 +1,7 @@
-# Agents quickstart: a fresh Omarchy machine
+# Agents quickstart
 
-Yo, human. This page takes you from a plain Omarchy install to an agent that
-answers in a Buzz room using **your own** Claude Code or Codex subscription.
-It is a development preview: every step below is real, but nobody has yet run
-the whole path end to end on a fresh machine (see "Not verified" at the end).
+Install Buzz for Omarchy, connect a community, then create an agent using your
+own Claude Code or Codex subscription.
 
 Two facts before you start:
 
@@ -13,7 +11,7 @@ Two facts before you start:
   the same ChatGPT login. Every answer, and every **Test model** probe, is a
   real model turn that counts toward that subscription's usage.
 
-## 1. Install the plugin
+## 1. Install the plugin and helper
 
 Install **Buzz for Omarchy** (`community.buzz`) from the Omarchy plugin
 marketplace, or add it from its repository:
@@ -22,24 +20,19 @@ marketplace, or add it from its repository:
 omarchy plugin add https://github.com/randymy/omarchy-buzz.git --enable
 ```
 
-The plugin is only the bar widget and panel. It does not install the helper;
-the marketplace lists it as "manual setup" for that reason. The steps below
-assume the plugin's checkout is at `~/.config/omarchy/plugins/community.buzz`:
+Restart the Omarchy shell:
 
 ```bash
-PLUGIN=~/.config/omarchy/plugins/community.buzz
-grep '"version"' "$PLUGIN/manifest.json"
+omarchy restart shell
 ```
 
-## 2. Install the helper from a release
-
-Releases carry prebuilt helpers for ARM64 and x86-64. Use the version the
-plugin's `manifest.json` reports; the installer refuses a package whose
-version, Buzz pins or scripts differ from that checkout.
+The plugin does not install the helper. Install the matching release:
 
 ```bash
-python3 "$PLUGIN/scripts/helper-install" fetch --dry-run <version>
-python3 "$PLUGIN/scripts/helper-install" fetch <version>
+PLUGIN="$HOME/.config/omarchy/plugins/community.buzz"
+VERSION="$(jq -r .version "$PLUGIN/manifest.json")"
+python3 "$PLUGIN/scripts/helper-install" fetch --dry-run "$VERSION"
+python3 "$PLUGIN/scripts/helper-install" fetch "$VERSION"
 ```
 
 `fetch` downloads only this machine's package and its `.sha256.json` from the
@@ -59,23 +52,35 @@ including the agent manager's. It does not build bundles, sign you in or create
 agents. You also need a working Secret Service (keyring); agents need
 `/usr/bin/bwrap` (bubblewrap) and `/usr/bin/secret-tool`.
 
-## 3. Join the community
+## 2. Join the community and create an identity
 
 **The owner** (or a relay admin) opens Settings → **Invite people**, picks
 1/5/25 people and 1/7/30 days, clicks **Create invite** and sends you the link
 or the ready-made message (each has **Copy**). Only the relay's owner or admins
 can create invites.
 
-**You** open the panel. First setup offers **Join an existing community**:
-paste the link, click **Join community**, then **Create a new identity on this
-device** (the invite is redeemed right after). If the community has terms, read
-them and accept. The invite makes you a member of the relay, not of any room.
+**You** click **Buzz · Setup** in the top bar. Paste the community URL or invite
+link you received and click **Join**. To join the Omarchy community, use:
+`https://omarchy-plugin.communities.buzz.xyz`.
+
+If you already have an identity, choose **I already have a Buzz key** and
+enroll it:
+
+```bash
+omarchy-buzz setup identity enroll
+```
+
+The terminal prompt is hidden. Never paste a private key into the panel. If no
+identity exists, Buzz creates one after Join. If the community requires an
+invite, redeem it and accept the terms. Then click **Sign in with Buzz** and
+finish the browser login. The invite makes you a community member; it does not
+add you to a room.
 
 You land on "Welcome to <community>": **Pick a room to get started.** Open rooms
 join with one click and no approval. A private room needs someone already in it
 to add you. Later communities: account menu → **Join an existing community…**.
 
-## 4. Build the harness bundle
+## 3. Build the harness bundle
 
 An agent runs from a self-contained bundle in
 `~/.local/share/omarchy-buzz/agent-<harness>/`, assembled by `agent-bundle` from
@@ -140,7 +145,7 @@ yourself; versions and integrity are checked either way. Then check it:
   `bundle_missing`, `bundle_hash_mismatch`): rebuild. Move the old bundle
   aside first; assembly will not overwrite it.
 
-## 5. Sign in with your subscription
+## 4. Sign in with your subscription
 
 In the agent editor, while a harness is signed out, a **Sign in to Claude
 Code** (or **Sign in to Codex**) button shows. It runs `agent-login <harness>`,
@@ -156,7 +161,7 @@ agent of that harness. `agent-login --status <harness>` only checks that the
 credential file exists and is not empty; it never opens it, so an expired or
 revoked login still reads `signed-in`. **Test model** is the real check.
 
-## 6. Create the agent
+## 5. Create the agent
 
 1. Panel → **Agents** → **+ New agent**. The agent belongs to the community
    that is active now.
@@ -173,7 +178,7 @@ revoked login still reads `signed-in`. **Test model** is the real check.
 5. Sign in if you have not (step 5), optionally **Test model**, then **Start**.
    Mention the agent in one of its rooms.
 
-## 7. What the community owner may need to do
+## 6. What the community owner may need to do
 
 Enroll publishes, signed by **you** (the agent's owner), the agent's records
 and one kind 9000 add-member event per room. The relay accepts these only if
@@ -191,7 +196,7 @@ an owner or admin of that room in Buzz Desktop, or pick a room you own, then
 click **Bring online** again. The recovery action reuses the agent's identity
 when it has one, republishes the community membership, and starts the runner.
 
-## 8. The same agent in another community
+## 7. The same agent in another community
 
 One agent can be in up to four communities with the same identity. Switch to
 the other community (you must be a member there and signed in), open the agent

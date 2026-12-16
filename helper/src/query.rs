@@ -336,6 +336,7 @@ pub async fn query(
     let body = request.body(keys)?;
     let (max_events, max_bytes) = request.budget();
     let auth = authorization(keys, &url, &body)?;
+    let federated_identity = crate::federated_identity::header(relay, keys).await?;
     let client = Client::builder()
         .no_proxy()
         .no_gzip()
@@ -348,20 +349,21 @@ pub async fn query(
         .timeout(Duration::from_secs(10))
         .build()
         .map_err(|_| "query_transport_unavailable")?;
-    let mut response = client
+    let mut http_request = client
         .post(url)
         .header(AUTHORIZATION, auth)
         .header(CONTENT_TYPE, "application/json")
-        .body(body)
-        .send()
-        .await
-        .map_err(|e| {
-            if e.is_timeout() {
-                "query_timeout"
-            } else {
-                "query_transport_unavailable"
-            }
-        })?;
+        .body(body);
+    if let Some(header) = federated_identity {
+        http_request = http_request.header("Nostr-Federated-Identity", header);
+    }
+    let mut response = http_request.send().await.map_err(|e| {
+        if e.is_timeout() {
+            "query_timeout"
+        } else {
+            "query_transport_unavailable"
+        }
+    })?;
     if response.status().is_redirection() {
         return Err("query_redirect_rejected");
     }

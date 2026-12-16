@@ -5,4 +5,4 @@
 pub const BUZZ_REVISION: &str = "781d39510cf23cfe224e8f521ae06a23377e06de";
 // Read by scripts/package-helper, helper-install and check-upstream, not by Rust.
 #[allow(dead_code)]
-pub const WS_CLIENT_REVISION: &str = "7c752971a815af63ba94a3086c4a2c867a129e30";
+pub const WS_CLIENT_REVISION: &str = "9a008ed583e6cf808991463e3fd926d1091c05be";

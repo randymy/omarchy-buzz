@@ -37,6 +37,12 @@ Item {
   // A fixed detail code the service gave with a failure, or "".
   property string requestDetail: ""
   property var requestKnownIds: []
+  // App-open reconciliation is deliberately one pass per agent-service session:
+  // it repairs enabled runners without turning a failed runner into a retry
+  // loop or competing with a user action.
+  property bool reconcileCompleted: false
+  property var reconcileQueue: []
+  property string reconcileRequestAgent: ""
   signal agentCreated(string agentId)
   // A request that changes which rooms an agent is a member of has finished:
   // the open room's member list may now include or lack the agent.
@@ -262,6 +268,21 @@ Item {
     if (!entry.enrolled) return "not enrolled"
     var shown = instance || currentInstance(entry)
     return ({active: "runner online", inactive: "runner offline", failed: "runner offline · failed", unknown: "runner status unknown"})[shown ? shown.state : entry.unit] || "runner status unknown"
+  }
+  // Compact state used by the primary agent list. Keep the existing statusWord
+  // for diagnostics and compatibility, but never render it beside an agent's
+  // name in the redesigned list.
+  function statusIconState(entry, instance) {
+    if (!entry) return "unknown"
+    if (!entry.enrolled) return "unenrolled"
+    var shown = instance || currentInstance(entry)
+    var state = shown ? shown.state : entry.unit
+    return ({active: "ready", inactive: "stopped", failed: "attention", unknown: "unknown"})[state] || "unknown"
+  }
+  function statusIconLabel(entry, instance) {
+    return ({ready: "Ready", starting: "Starting", stopped: "Stopped", unenrolled: "Enroll",
+      attention: "Needs attention", disconnected: "Relay unavailable", unknown: "Status unknown"})[
+        statusIconState(entry, instance)] || "Status unknown"
   }
   function categorySentence(category) {
     return ({
@@ -588,8 +609,12 @@ Item {
       }
       if (view.state === "done" && ["enroll_agent", "enroll_agent_in", "leave_agent_community", "delete_agent", "update_agent"].indexOf(requestType) !== -1)
         membershipChanged()
+      if (reconcileRequestAgent !== "" && requestAgent === reconcileRequestAgent
+          && ["start_agent", "bring_agent_online"].indexOf(requestType) !== -1)
+        reconcileTimer.restart()
     }
     if (frame.type === "hello" && bridge.running) write({type: "subscribe"})
+    reconcileOnOpen()
     return true
   }
 
@@ -674,6 +699,33 @@ Item {
     if (!manageable(id) || !instance || instance.state === "active" || bundleStale(entry.harness)) return false
     return mutate({type: "bring_agent_online", agentId: id, relay: instance.relay}, id)
   }
+  function reconcileNext() {
+    if (requestState === "working" || serviceWorking || reconcileQueue.length === 0) return
+    var id = reconcileQueue.shift()
+    reconcileQueue = reconcileQueue
+    var entry = agent(id), instance = currentInstance(entry)
+    if (!entry || !instance || !instance.startAtLogin || instance.state === "active") {
+      reconcileTimer.restart()
+      return
+    }
+    reconcileRequestAgent = id
+    var sent = (!entry.enrolled || !instance.published || ["failed", "unknown"].indexOf(instance.state) !== -1)
+      ? bringOnlineAgent(id, instance.relay) : startAgent(id, instance.relay)
+    if (!sent) {
+      reconcileRequestAgent = ""
+      reconcileTimer.restart()
+    }
+  }
+  function reconcileOnOpen() {
+    if (reconcileCompleted || !available || currentCanonicalRelay === "" || busy) return
+    reconcileCompleted = true
+    reconcileQueue = currentAgents.filter(function(entry) {
+      var instance = currentInstance(entry)
+      return !!instance && instance.startAtLogin && instance.state !== "active" && !bundleStale(entry.harness)
+    }).map(function(entry) { return entry.id })
+    reconcileRequestAgent = ""
+    reconcileNext()
+  }
   function stopAgent(id, relay) {
     var entry = agent(id), instance = targetInstance(entry, relay)
     if (!manageable(id) || !instance || instance.state !== "active") return false
@@ -735,6 +787,9 @@ Item {
     loseRequest()
     clearData()
     instanceId = ""
+    reconcileCompleted = false
+    reconcileQueue = []
+    reconcileRequestAgent = ""
     sessionFailed = false
     connection = "connecting"
     category = ""
@@ -757,6 +812,11 @@ Item {
     // Enrollment publishes to the relay; wait well past it before calling the outcome unknown.
     interval: 60000
     onTriggered: root.loseRequest()
+  }
+  Timer {
+    id: reconcileTimer
+    interval: 1
+    onTriggered: root.reconcileNext()
   }
   Process {
     id: bridge

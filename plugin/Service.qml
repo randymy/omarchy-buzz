@@ -893,13 +893,15 @@ Item {
       + (historyOlderState === "unavailable" && !olderLoading ? " · older messages could not be loaded" : "") : ({request_busy: "Helper busy · refresh again", history_timeout: "History request timed out", history_invalid: "History response could not be validated", history_access_denied: "History unavailable for this room"})[historyCategory] || "History not available yet"
   readonly property string barLabel: sampleMode ? "TEST" : category === "clock_skew" && connection !== "authenticated" ? "Clock" : reconnecting ? "Reconnecting" : ({unconfigured: "Setup", connecting: "Connecting", authenticated: "Connected", identity_locked: "Locked", disconnected: "Offline", unavailable: "Error"})[connection] || "Error"
   readonly property string barSymbol: sampleMode ? "T" : category === "clock_skew" && connection !== "authenticated" ? "!" : reconnecting ? "…" : ({unconfigured: "?", connecting: "…", authenticated: "✓", identity_locked: "!", disconnected: "○", unavailable: "!"})[connection] || "!"
-  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
-    unconfigured: "Setup required", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
+  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : ["relay_federated_identity_required", "federated_identity_rejected"].indexOf(category) !== -1 ? "Hosted sign-in required" : category === "federated_identity_unavailable" ? "Hosted sign-in unavailable" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
+    unconfigured: "", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
       : noRoomsJoined && selectedRoom === null ? "Authenticated · no rooms joined yet" : "Authenticated · history unavailable",
     identity_locked: "Identity locked", disconnected: "Disconnected", unavailable: "Helper unavailable"
   })[connection] || "Unavailable"
   // Desktop's join wording (`AddCommunityDialog.tsx`), and the honest create
   // step: a third-party client cannot create a hosted community itself.
+  readonly property string defaultCommunityUrl: "https://omarchy-plugin.communities.buzz.xyz"
+  readonly property string defaultCommunityRelay: "wss://omarchy-plugin.communities.buzz.xyz"
   readonly property string joinCommunityDescription: "Use the community URL or invite link you received."
   readonly property string createCommunityDescription: "New Buzz communities are created at buzz.xyz, in your browser; this panel cannot create one itself. Once yours exists, paste its URL or invite link here to join it."
   readonly property string providerInstructions: setupProvider === "create" ? createCommunityDescription
@@ -910,6 +912,10 @@ Item {
     ? "Check your local helper configuration, then Retry. Credentials do not belong in that file."
     : category === "relay_resource_limit"
     ? "The relay sent more than this client accepts before sign-in finished (oversized or too many messages), so the connection was closed. The helper keeps retrying on its own; if it keeps happening, the relay may be misbehaving."
+    : ["relay_federated_identity_required", "federated_identity_rejected"].indexOf(category) !== -1
+    ? "Sign in to this hosted community in your browser, then return here."
+    : category === "federated_identity_unavailable"
+    ? "Hosted sign-in is temporarily unavailable. Try again."
     : category === "clock_skew" && connection !== "authenticated"
     ? "This computer's clock disagrees with the relay's, so the relay refuses its sign-in. This often happens after the machine was suspended. On Omarchy run sudo systemctl restart systemd-timesyncd (or check timedatectl), then Retry. The helper keeps trying for a short while on its own."
     : (connection === "identity_locked" || category === "identity_access_pending")
@@ -933,7 +939,7 @@ Item {
   property bool publicKeyCopied: false
   readonly property bool setupAssistAvailable: setupAssistSupported && !sampleMode && !sessionFailed && instanceId !== ""
     && ["unconfigured", "disconnected", "unavailable"].indexOf(connection) !== -1 && category !== "identity_access_pending"
-  readonly property bool identitySetupAvailable: setupAssistAvailable && connection === "unconfigured" && relay !== ""
+  readonly property bool identitySetupAvailable: setupAssistAvailable && ["unconfigured", "disconnected", "unavailable"].indexOf(connection) !== -1 && relay !== ""
     && (identity === "" || category === "identity_missing")
   // Only a relay without an identity can take a new one; the helper refuses otherwise.
   readonly property bool canCreateIdentity: identitySetupAvailable && identity === "" && setupState !== "sending"
@@ -1237,6 +1243,11 @@ Item {
   property var communityRelaysBefore: []
   property string arrivalAwaitingTerms: ""
   property bool communitiesSupported: false
+  property bool federatedIdentitySupported: false
+  property string federatedIdentityState: "idle"
+  property string federatedIdentityCategory: ""
+  property string federatedIdentityRequestId: ""
+  property string federatedIdentityRelay: ""
   property var communities: ({state: "ready", active: null, entries: [], category: null, pendingInvite: false, notice: null})
   property string communityLocal: "idle"
   property string communityCategory: ""
@@ -1247,6 +1258,11 @@ Item {
   property string communityInstance: ""
   // First setup saved a community from an invite link: redeemed once the identity exists.
   property string pendingInviteInput: ""
+  // A Join click may authorize one identity creation after the helper accepts
+  // the community. This intent is short-lived and scoped to one bridge instance.
+  property bool joinCreatesIdentity: false
+  property string joinIdentityInstance: ""
+  property double joinIdentityDeadline: 0
   property string communityNotice: ""
   property var sampleCommunities: [
     {relay: "wss://sample.example/", name: "Sample", host: "sample.example", active: true, hint: null},
@@ -1258,6 +1274,18 @@ Item {
   readonly property var activeCommunity: communityEntries.find(function(entry) { return entry.active }) || null
   readonly property var otherCommunities: communityEntries.filter(function(entry) { return !entry.active })
   readonly property bool communitiesShown: sampleMode || communitiesSupported
+  // `federatedIdentitySupported` is cleared when the bridge exits, while the
+  // instance and relay checks keep this scoped to the current helper session.
+  readonly property bool federatedIdentityAvailable: federatedIdentitySupported && !sampleMode && !sessionFailed
+    && instanceId !== "" && relay !== ""
+  readonly property bool federatedIdentityBusy: federatedIdentityState === "sending"
+  readonly property string federatedIdentityLabel: federatedIdentityState === "sending" ? "Signing in…"
+    : federatedIdentityState === "failed" ? ({
+      federated_identity_unavailable: "Could not complete hosted sign-in. Try again.",
+      federated_identity_rejected: "Hosted sign-in was rejected. Try again.",
+      federated_identity_unsupported: "Hosted sign-in is not available for this community.",
+      identity_missing: "Create or unlock your Buzz identity first."
+    })[federatedIdentityCategory] || "Hosted sign-in failed. Try again." : ""
   readonly property bool communityBusy: communityLocal === "sending" || ["joining", "switching", "renaming", "leaving"].indexOf(communities.state) !== -1
   // Requests go to the helper only when it can take them (not while connecting).
   readonly property bool communitiesAvailable: communitiesSupported && !sampleMode && !sessionFailed && instanceId !== ""
@@ -1291,6 +1319,18 @@ Item {
     if (communityLocal === "sending" || communityBusy) return ({join: "Joining…", "switch": "Switching…", rename: "Saving…", leave: "Leaving…"})[communityRequestKind] || "Working…"
     return ""
   }
+  readonly property string setupErrorText: {
+    if (communityLocal === "failed") return ({
+      join_invalid: "That link doesn't look right. Paste the whole invite link.",
+      join_rejected: "This community needs an invite. Ask an admin for one.",
+      join_rate_limited: "Too many tries. Wait a minute, then click Join again.",
+      relay_unavailable: "Can't reach that community. Check the link and try again.",
+      identity_unavailable: "Your keyring is locked. Unlock it, then click Join again.",
+      config_unavailable: "Buzz could not save this community. Try again."
+    })[communityCategory] || "That did not work. Try again."
+    if (setupState === "failed") return setupCategoryLabel
+    return ""
+  }
   readonly property string communityNoticeLabel: communityNotice === "already_absent"
     ? "Community removed — You were no longer a member, so Buzz removed the community from this device." : ""
   function communityRelayValue(value) { return typeof value === "string" && value.length <= 2048 && /^wss?:\/\/[^\s@\/?#]+\/$/.test(value) }
@@ -1309,6 +1349,7 @@ Item {
   }
   function loseCommunity() {
     communityTimeout.stop()
+    cancelJoinIdentity()
     if (communityLocal === "sending") { communityLocal = "idle"; communityCategory = "" }
     communityRequestId = ""
   }
@@ -1318,7 +1359,7 @@ Item {
     communityCategory = ""
     communityNotice = ""
   }
-  function joinCommunity(text) {
+  function joinCommunity(text, createIdentityAfterJoin) {
     var value = typeof text === "string" ? text.trim() : ""
     if (!value) return false
     if (!canJoinCommunity) {
@@ -1327,9 +1368,41 @@ Item {
       return false
     }
     if (value.length > 4096 || value.indexOf("\u0000") !== -1) { communityLocal = "failed"; communityRequestKind = "join"; communityCategory = "join_invalid"; return false }
+    cancelJoinIdentity()
+    // A new Join replaces any invite saved by an earlier first-setup attempt.
+    // Never redeem that older invite after this request succeeds.
+    pendingInviteInput = ""
+    if (createIdentityAfterJoin === true && identity === "") {
+      joinCreatesIdentity = true
+      joinIdentityInstance = instanceId
+    }
     beginCommunity("join", "", value)
     bridge.write(JSON.stringify({version: 1, id: communityRequestId, type: "join_community", input: value, generation: generation, instanceId: instanceId}) + "\n")
     return true
+  }
+  function cancelJoinIdentity() {
+    joinIdentityTimer.stop()
+    joinCreatesIdentity = false
+    joinIdentityInstance = ""
+    joinIdentityDeadline = 0
+  }
+  function tryCreateIdentityAfterJoin() {
+    if (!joinCreatesIdentity) { joinIdentityTimer.stop(); return false }
+    if (identity !== "" || sessionFailed || instanceId !== joinIdentityInstance) {
+      cancelJoinIdentity()
+      return false
+    }
+    if (canCreateIdentity) {
+      cancelJoinIdentity()
+      return createIdentity()
+    }
+    if (Date.now() >= joinIdentityDeadline) {
+      cancelJoinIdentity()
+      communityLocal = "failed"
+      communityCategory = "identity_unavailable"
+      return false
+    }
+    return false
   }
   function switchCommunity(relay) {
     if (sampleMode) {
@@ -1360,6 +1433,24 @@ Item {
   }
   function clearCommunities() {
     communities = {state: "ready", active: null, entries: [], category: null, pendingInvite: false, notice: null}
+  }
+  function signInHostedCommunity(targetRelay) {
+    if (!federatedIdentityAvailable || !bridge.running || federatedIdentityBusy || targetRelay !== relay) return false
+    federatedIdentityRequestId = correlationUuid()
+    federatedIdentityRelay = targetRelay
+    federatedIdentityState = "sending"
+    federatedIdentityCategory = ""
+    federatedIdentityTimeout.restart()
+    bridge.write(JSON.stringify({version: 1, id: federatedIdentityRequestId, type: "federated_identity_sign_in",
+      relay: targetRelay, generation: generation, instanceId: instanceId}) + "\n")
+    return true
+  }
+  function loseFederatedIdentity() {
+    federatedIdentityTimeout.stop()
+    federatedIdentityState = "idle"
+    federatedIdentityCategory = ""
+    federatedIdentityRequestId = ""
+    federatedIdentityRelay = ""
   }
   // `status.communities`: exactly these keys; the active entry is the frame's relay.
   function validatedCommunities(view, relay) {
@@ -2804,7 +2895,7 @@ Item {
     catalogMoreCategory = ""
     if (!sampleMode) selectedRoomId = ""
   }
-  readonly property var knownCapabilities: ["connection_status", "room_catalog", "room_history", "message_send", "room_recipients", "history_auto_refresh", "room_activity", "agent_profiles", "thread_replies", "thread_send", "thread_summaries", "dm_open", "older_history", "live_updates", "setup_assist", "community_join", "invite_mint", "attachments", "user_status", "presence", "communities", "people_search", "message_actions", "room_manage", "desktop_notify", "author_profiles", "open_link"]
+  readonly property var knownCapabilities: ["connection_status", "room_catalog", "room_history", "message_send", "room_recipients", "history_auto_refresh", "room_activity", "agent_profiles", "thread_replies", "thread_send", "thread_summaries", "dm_open", "older_history", "live_updates", "setup_assist", "community_join", "invite_mint", "attachments", "user_status", "presence", "communities", "people_search", "message_actions", "room_manage", "desktop_notify", "author_profiles", "open_link", "federated_identity"]
   // Distinct known names only, so the length bound follows the list.
   function validCapabilities(capabilities) {
     return Array.isArray(capabilities) && capabilities.length >= 1 && capabilities.length <= knownCapabilities.length
@@ -2946,6 +3037,8 @@ Item {
     presenceSupported = false
     loseCommunity()
     communitiesSupported = false
+    federatedIdentitySupported = false
+    loseFederatedIdentity()
     clearCommunities()
     losePendingDelivery()
     loseDmOpen()
@@ -2999,6 +3092,8 @@ Item {
     presenceSupported = false
     loseCommunity()
     communitiesSupported = false
+    federatedIdentitySupported = false
+    loseFederatedIdentity()
     clearCommunities()
     losePendingDelivery()
     loseDmOpen()
@@ -3072,7 +3167,8 @@ Item {
         "invite_forbidden", "attachment_unknown", "attachment_forbidden", "attachment_mismatch", "attachment_too_large", "attachment_invalid",
         "attachment_type_refused", "attachment_storage_unavailable", "status_invalid", "status_rate_limited", "status_rejected",
         "join_invalid", "join_rate_limited", "join_busy", "join_last", "join_full", "community_unknown", "name_invalid", "leave_owner",
-        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed"].indexOf(frame.category) !== -1) {
+        "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed",
+        "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported"].indexOf(frame.category) !== -1) {
       if (instanceId === "" || frame.instanceId !== instanceId) return false
       if (!boundedString(frame.id, 128) || !/^ui-[0-9]+$/.test(frame.id) && !uuidValue(frame.id)) { fail("invalid_response"); return false }
       // Said plainly; the URL is never part of the answer.
@@ -3088,9 +3184,17 @@ Item {
         refuseSetup(frame.category === "request_busy" ? "setup_busy" : frame.category)
         return true
       }
+      if (frame.id === federatedIdentityRequestId && federatedIdentityState === "sending") {
+        federatedIdentityTimeout.stop()
+        federatedIdentityState = "failed"
+        federatedIdentityCategory = frame.category
+        federatedIdentityRequestId = ""
+        return true
+      }
       if (frame.id === communityRequestId && communityLocal === "sending") {
         // Refused, failed, or the helper lost the request; nothing is assumed saved.
         communityTimeout.stop()
+        cancelJoinIdentity()
         communityLocal = "failed"
         communityCategory = communityCategories.indexOf(frame.category) !== -1 ? frame.category : "join_busy"
         communityRequestId = ""
@@ -3205,7 +3309,7 @@ Item {
     }
     var state = frame.status
     var states = ["unconfigured", "connecting", "authenticated", "identity_locked", "disconnected", "unavailable"]
-    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "config_unavailable", "invalid_config"]
+    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported", "config_unavailable", "invalid_config"]
     if (states.indexOf(state.connection) === -1
         || (state.category !== null && categories.indexOf(state.category) === -1)
         || !validClockSkew(state.clockSkewSeconds)
@@ -3437,6 +3541,13 @@ Item {
     if (people) applyPeople(people)
     if (authorProfiles) applyProfiles(authorProfiles)
     setupAssistSupported = frame.capabilities.indexOf("setup_assist") !== -1
+    federatedIdentitySupported = frame.capabilities.indexOf("federated_identity") !== -1
+    if (frame.type === "status" && frame.id === federatedIdentityRequestId && federatedIdentityState === "sending") {
+      federatedIdentityTimeout.stop()
+      federatedIdentityState = "idle"
+      federatedIdentityCategory = ""
+      federatedIdentityRequestId = ""
+    }
     if (frame.type === "status" && setupState === "sending" && frame.id === setupRequestId && frame.instanceId === setupInstance) {
       setupTimeout.stop()
       if (setupRequestKind === "create_identity" && identity !== "") createdIdentity = identity
@@ -3480,6 +3591,13 @@ Item {
         // First setup with an invite link: redeem it once the identity exists.
         if (communityRequestKind === "join" && shownCommunities.pendingInvite) pendingInviteInput = communityRequestInput
         communityRequestDone(communityRequestKind, true)
+        if (communityRequestKind === "join" && joinCreatesIdentity) {
+          // Start the identity window after the helper has accepted the join,
+          // not when the user clicks Join. Relay discovery may take a while.
+          joinIdentityDeadline = Date.now() + 10000
+          joinIdentityTimer.restart()
+          tryCreateIdentityAfterJoin()
+        }
         var arrived = activeCommunity
         if (arrived && identity !== "" && !shownCommunities.pendingInvite) {
           if (communityRequestKind === "switch") communityArrived("switched", arrived.name)
@@ -3587,6 +3705,7 @@ Item {
   }
   function retry() {
     if (sampleMode) return
+    cancelJoinIdentity()
     if (agentService.autoConnect) agentService.retry()
     if (!sessionFailed && bridge.running && instanceId !== "") send("retry_connection")
     else startBridge()
@@ -3761,9 +3880,20 @@ Item {
     // Beyond the helper's own 120-second bound for a join or a leave.
     interval: 130000
     onTriggered: {
-      if (root.communityLocal === "sending") { root.communityLocal = "failed"; root.communityCategory = "join_busy"; root.communityRequestDone(root.communityRequestKind, false) }
+      if (root.communityLocal === "sending") {
+        root.cancelJoinIdentity()
+        root.communityLocal = "failed"
+        root.communityCategory = "join_busy"
+        root.communityRequestDone(root.communityRequestKind, false)
+      }
       root.communityRequestId = ""
     }
+  }
+  Timer {
+    id: joinIdentityTimer
+    interval: 100
+    repeat: true
+    onTriggered: root.tryCreateIdentityAfterJoin()
   }
   Timer {
     id: statusTimeout
@@ -3829,6 +3959,17 @@ Item {
     onTriggered: root.refuseSetup("setup_busy")
   }
   Timer {
+    id: federatedIdentityTimeout
+    interval: 330000
+    onTriggered: {
+      if (root.federatedIdentityState === "sending") {
+        root.federatedIdentityState = "failed"
+        root.federatedIdentityCategory = "federated_identity_unavailable"
+        root.federatedIdentityRequestId = ""
+      }
+    }
+  }
+  Timer {
     id: deliveryTimeout
     interval: 30000
     onTriggered: root.losePendingDelivery()
@@ -3854,6 +3995,8 @@ Item {
     onExited: {
       root.loseSetup()
       root.setupAssistSupported = false
+      root.federatedIdentitySupported = false
+      root.loseFederatedIdentity()
       root.loseInvite()
       root.loseRoomAction()
       root.communityJoinSupported = false

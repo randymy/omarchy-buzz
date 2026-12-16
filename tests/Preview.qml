@@ -40,6 +40,7 @@ ShellRoot {
   }
   function checkSetupStates() {
     var assist = ["connection_status", "setup_assist"]
+    var hostedAssist = assist.concat(["federated_identity"])
     var key = "e".repeat(64)
     setupService.beginSession()
     if (!setupService.acceptFrame(setupFrame("hello", 1, ["connection_status"], "unconfigured", null, null, null))
@@ -66,6 +67,12 @@ ShellRoot {
     if (!setupService.acceptFrame(setupFrame("status", 3, assist, "disconnected", "relay_unavailable", "wss://fixture.example/", key))
         || shown("buzzSetupRelay") !== 1 || shown("buzzCreateIdentity") || shown("buzzExistingIdentityNote"))
       throw new Error("Disconnected setup controls incorrect")
+    if (!setupService.acceptFrame(setupFrame("status", 3, hostedAssist, "disconnected", "relay_federated_identity_required", "wss://fixture.example/", key))
+        || setupService.statusLabel !== "Hosted sign-in required"
+        || setupService.setupInstructions.indexOf("Sign in to this hosted community in your browser") === -1
+        || shown("buzzSetupHostedSignIn") !== 1
+        || setupService.reconnecting)
+      throw new Error("Hosted federated-identity requirement was not explained")
     // A rejected sign-in explained by the relay's clock (`clock_skew`).
     function skewFrame(connection, category, skew) {
       var f = JSON.parse(setupFrame("status", 3, assist, connection, category, "wss://fixture.example/", key))
@@ -333,7 +340,7 @@ ShellRoot {
         if (protocolService.acceptFrame(historyFrame("status", 1, roomB.id, [badHistoryRow]))
             || protocolService.messages.length !== 0) throw new Error("Malformed history accepted or retained")
         protocolService.beginSession()
-        var oversizedTextRow = Object.assign({}, historyRow, {text:"é".repeat(1025)})
+        var oversizedTextRow = Object.assign({}, historyRow, {text:"é".repeat(2049)})
         if (protocolService.acceptFrame(historyFrame("hello", 1, roomA.id, [oversizedTextRow])))
           throw new Error("Oversized UTF-8 history accepted")
         protocolService.beginSession()

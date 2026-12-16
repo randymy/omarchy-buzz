@@ -1,44 +1,54 @@
 # Buzz for Omarchy
 
-## Yo, Human! Read Me
+## Install and start
 
-This is Buzz chat for Omarchy: a bar widget and a panel that let you read and
-send messages in your Buzz rooms, follow threads in a side panel, direct-message
-people, and run an AI agent that answers in a room — all native, no browser.
-It is a development preview: it works day to day, but rough edges remain and
-new-account setup happens only partly inside the plugin. The setup panel can
-save your relay address and create a new Buzz identity on this device (or you
-can enroll an identity you already have in a terminal). Joining now happens in
-the panel too: paste an invitation link or code, read and accept the
-community's terms, and you are in; once connected, the panel lists the open
-rooms you can join with one click, no approval needed, and each room has a
-Leave button. An agent can also be set to answer your direct messages. Files
-to attach to a message, and the art for your avatar, are picked with your
-desktop's file dialog (**Browse…**), or you can type the file's path. Settings →
-Avatar also has a gallery of 140 built-in ASCII avatars in ten categories
-(rotate with Previous/Next or the Left and Right arrow keys, Shuffle, filter by
-category, preview at bar, message and profile size, then **Save**), and a
-**Create your own** box to paste or type art, checked as you type. Avatars
-stay on this machine. If you
-run the relay (or are one of its admins), Settings → Invite people makes an
-invite link and a ready-to-paste message for anyone you want to bring in.
+Buzz for Omarchy provides a native Buzz bar widget and panel.
 
-The easiest way to install it is to ask the coding agent on your Omarchy
-machine (Claude Code or Codex) to install this repository, giving it the URL.
-It runs `omarchy plugin add https://github.com/randymy/omarchy-buzz.git --enable`,
-builds the small background helper, installs it with `scripts/helper-install`,
-and points it at your Buzz relay. Published releases carry prebuilt helpers
-for ARM64 and x86-64 (`scripts/helper-install fetch <version>`), so the helper
-need not be built on your machine. If you prefer to do it by hand, the steps are
-in [service/README.md](service/README.md) and the sections below. Either way you
-need a community's relay address, and to take part, an invitation or an open
-room in that community.
+1. Install the plugin on Omarchy:
+
+   ```bash
+   omarchy plugin add https://github.com/randymy/omarchy-buzz.git --enable
+   ```
+
+2. Install the matching helper release:
+
+   ```bash
+   PLUGIN="$HOME/.config/omarchy/plugins/community.buzz"
+   VERSION="$(jq -r .version "$PLUGIN/manifest.json")"
+   python3 "$PLUGIN/scripts/helper-install" fetch "$VERSION"
+   ```
+
+3. Restart the Omarchy shell:
+
+   ```bash
+   omarchy restart shell
+   ```
+
+4. Click **Buzz · Setup** in the top bar.
+5. Paste the invite link or community URL you received, then click **Join**.
+   To join the Omarchy community, use:
+   `https://omarchy-plugin.communities.buzz.xyz`.
+6. If you already have a Buzz identity, choose **I already have a Buzz key**
+   and enroll it in a terminal:
+
+   ```bash
+   omarchy-buzz setup identity enroll
+   ```
+
+   The terminal prompt is hidden. Never paste a private key into the panel.
+7. If no identity exists, Buzz creates one on this device after Join.
+8. Redeem an invite if the community requires one, then accept its terms.
+9. Click **Sign in with Buzz** when prompted and finish the browser login.
+10. Choose a room.
+
+The helper stores the identity in the Linux Secret Service. Plugin removal does
+not remove the helper, configuration, identity, or agent services.
 
 Everything below this line is written for maintainers and coding agents.
 
 ## Read Me Details
 
-**Status: development preview, not yet a community release.** The manifest and helper report `0.0.13`, including the agent manager and its installation path. ARM64 CI and an installed manager/bridge check passed; creating, enrolling and starting the first agent through the panel still need real deployment acceptance. The native bar and panel provide authenticated room discovery, recent messages, a bounded reply view with thread composition, plain-text sending, and exact public-key mentions. Local activity badges cover the monitored joined rooms. A verified signed profile can identify a participant as a *self-described agent*; execution state remains unknown. Production UI never displays synthetic activity.
+**Status: development preview.** The current manifest and helper version is `0.0.32`. The native bar and panel provide authenticated room discovery, recent messages, threads, direct messages, reactions, attachments, communities and local agents. Agent execution state remains explicit and bounded; production UI never displays synthetic activity.
 
 Open **View replies**, then **Reply in thread** to compose a reply. Room and thread drafts are kept separately. **Back to room** returns to a top-level message. A missing thread target disables sending until it can be verified again; it never silently turns your reply into a room message. Update the helper and plugin together for this feature.
 

@@ -107,10 +107,11 @@ fn hostile_inputs_are_refused_before_any_request() {
 fn nip11_names_are_untrusted_bounded_labels() {
     let signer = Keys::generate().public_key();
     let profile = |doc: Value| crate::catalog::info_profile(doc.to_string().as_bytes(), None);
-    let p = profile(json!({"self": signer.to_hex(), "name": " Team\u{202e}\u{0007}Room ", "supported_nips": [1, 42, 43]})).unwrap();
+    let p = profile(json!({"self": signer.to_hex(), "name": " Team\u{202e}\u{0007}Room ", "supported_nips": [1, 42, 43], "requires_nip_fi": true})).unwrap();
     assert_eq!(p.signer, signer);
     assert_eq!(p.name.as_deref(), Some("Team  Room"));
     assert!(p.membership);
+    assert!(p.federated_identity_required);
     let long = profile(json!({"self": signer.to_hex(), "name": "é".repeat(200)})).unwrap();
     assert!(long.name.unwrap().len() <= config::NAME_BYTES);
     for doc in [
@@ -119,7 +120,10 @@ fn nip11_names_are_untrusted_bounded_labels() {
         json!({"self": signer.to_hex(), "icon": "data:image/png;base64,AAAA"}),
     ] {
         let p = profile(doc).unwrap();
-        assert_eq!((p.name, p.membership), (None, false));
+        assert_eq!(
+            (p.name, p.membership, p.federated_identity_required),
+            (None, false, false)
+        );
     }
     assert!(profile(json!({"name": "no signer"})).is_err());
 }

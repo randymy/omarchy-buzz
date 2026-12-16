@@ -145,14 +145,16 @@ pub async fn mint(
     let url = http_url(relay, "/api/invites")?;
     let bytes = request_body(max_uses, hours);
     let auth = crate::query::authorization(keys, &url, &bytes).map_err(|_| "relay_unavailable")?;
-    let response = client()?
+    let federated_identity = crate::federated_identity::header(relay, keys).await?;
+    let mut request = client()?
         .post(url)
         .header(reqwest::header::AUTHORIZATION, auth)
         .header("Content-Type", "application/json")
-        .body(bytes)
-        .send()
-        .await
-        .map_err(|_| "relay_unavailable")?;
+        .body(bytes);
+    if let Some(header) = federated_identity {
+        request = request.header("Nostr-Federated-Identity", header);
+    }
+    let response = request.send().await.map_err(|_| "relay_unavailable")?;
     match response.status() {
         StatusCode::OK => parse_minted(
             &body(response, RESPONSE_BYTES).await?,

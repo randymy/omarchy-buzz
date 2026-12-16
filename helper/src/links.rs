@@ -241,6 +241,25 @@ pub fn open(mode: Mode, url: &str) -> Result<(), &'static str> {
     run(&argv(mode, &url, &dir, systemd_run), &path, EARLY_EXIT)
 }
 
+/// Opens a trusted browser destination for an interactive sign-in flow.
+/// Unlike message links this is called only with a helper-generated URL.
+pub(crate) fn open_browser(url: &str) -> Result<(), &'static str> {
+    let url = validate(url).ok_or("link_invalid")?;
+    let dir = launcher_dir().ok_or("link_launcher_missing")?;
+    if !dir.join("omarchy-launch-browser").is_file() {
+        return Err("link_launcher_missing");
+    }
+    let path = child_path(&dir);
+    let systemd_run = Path::new(SYSTEMD_RUN)
+        .is_file()
+        .then(|| Path::new(SYSTEMD_RUN));
+    run(
+        &argv(Mode::Browser, &url, &dir, systemd_run),
+        &path,
+        EARLY_EXIT,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

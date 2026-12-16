@@ -57,11 +57,11 @@ ShellRoot {
   function avatarCases() {
     var editor = findNamed(view, "buzzAgentEditor", [])[0]
     var field = one(view, "buzzAgentAvatarArt")
-    var header = shown(editor, "buzzAvatar").filter(function(item) { return item !== editor.artPreview })
-    var rowAvatar = shown(view, "buzzAvatar").filter(function(item) { return item.name === "Fixture agent" && item !== header[0] })
-    if (header.length !== 1 || header[0].key !== "b".repeat(64) || header[0].text !== Identicon.glyph("b".repeat(64))
-        || rowAvatar.length !== 1 || rowAvatar[0].key !== "b".repeat(64))
-      throw new Error("Enrolled agent avatars are not its public key's identicon")
+    var header = shown(editor, "buzzAgentIdentityMark")
+    var rowIdentity = shown(view, "buzzAgentIdentityMark").filter(function(item) { return item.name === "Fixture agent" && item !== header[0] })
+    if (header.length !== 1 || header[0].key !== "b".repeat(64)
+        || rowIdentity.length !== 1 || rowIdentity[0].key !== "b".repeat(64))
+      throw new Error("Enrolled agent graphical identities are not keyed by its public key")
     if (field.text !== "" || editor.artPreview.usesArt || editor.artPreview.text !== Identicon.glyph("b".repeat(64)))
       throw new Error("Editor without art does not preview the identicon")
     // Pasting is held to 6 x 12 without control characters, on the field itself.
@@ -73,17 +73,18 @@ ShellRoot {
     one(view, "buzzAgentSave").clicked()
     if (requests().length !== before || agents().requestState !== "idle")
       throw new Error("Saving art alone sent an agent service request")
-    if (service.agents.avatarArtFor(agentId) !== pastedArt || header[0].text !== pastedArt || rowAvatar[0].text !== pastedArt
-        || service.agents.avatarArtForKey("b".repeat(64)) !== pastedArt || one(view, "buzzAgentSave").enabled)
-      throw new Error("Saved art not shown in the header, list and messages")
+    if (service.agents.avatarArtFor(agentId) !== pastedArt || header[0].key !== "b".repeat(64)
+        || rowIdentity[0].key !== "b".repeat(64) || service.agents.avatarArtForKey("b".repeat(64)) !== pastedArt
+        || one(view, "buzzAgentSave").enabled)
+      throw new Error("Saved art did not remain local while the primary identities stayed graphical")
     avatarsFile.reload()
     var stored = JSON.parse(avatarsFile.text())
     if (Object.keys(stored).sort().join(",") !== "avatars,version" || stored.version !== 1
         || JSON.stringify(stored.avatars) !== JSON.stringify({"33333333-3333-4333-8333-333333333333": pastedArt}))
       throw new Error("Avatar file holds unexpected data: " + avatarsFile.text())
     if (freshArt(agentId) !== pastedArt) throw new Error("Art not restored by a fresh service object")
-    // Colored art from a file (reading the file is covered by --ansi-art): previewed,
-    // saved locally, shown colored in the header and list; Clear returns to typed art.
+    // Colored art from a file (reading the file is covered by --ansi-art): previewed
+    // and saved locally; the primary header/list identities remain graphical.
     one(view, "buzzAgentAvatarLoad").clicked()
     var loader = one(view, "buzzAgentAvatarPath").parent
     var colored = AnsiArt.sanitize("\x1b[38;2;200;40;40m@@\n\x1b[38;5;33m##")
@@ -92,19 +93,19 @@ ShellRoot {
         || !one(view, "buzzAgentSave").enabled)
       throw new Error("Loaded colored art not previewed as a draft")
     one(view, "buzzAgentSave").clicked()
-    if (service.agents.avatarArtFor(agentId) !== colored || !header[0].usesColor || !rowAvatar[0].usesColor
-        || header[0].implicitWidth !== editor.artPreview.implicitWidth || freshArt(agentId) !== colored)
-      throw new Error("Colored agent art not saved, shown or restored")
-    if (service.agents.avatarBrightnessFor(agentId) !== 1.5 || editor.draftBrightness !== 1.5 || header[0].brightness !== 1.5)
+    if (service.agents.avatarArtFor(agentId) !== colored || header[0].key !== "b".repeat(64)
+        || rowIdentity[0].key !== "b".repeat(64) || freshArt(agentId) !== colored)
+      throw new Error("Colored agent art not saved/restored or primary identity changed")
+    if (service.agents.avatarBrightnessFor(agentId) !== 1.5 || editor.draftBrightness !== 1.5 || editor.artPreview.brightness !== 1.5)
       throw new Error("Colored agent art did not start at brightness 1.5")
     // Brightness is a draft: the preview follows at once, Save keeps it.
     var beforeThumb = JSON.stringify(editor.artPreview.thumbnail)
     one(view, "buzzAgentAvatarBrightnessUp").clicked()
     if (editor.draftBrightness !== 1.75 || editor.artPreview.brightness !== 1.75 || JSON.stringify(editor.artPreview.thumbnail) === beforeThumb
-        || header[0].brightness !== 1.5 || !one(view, "buzzAgentSave").enabled)
+        || service.agents.avatarBrightnessFor(agentId) !== 1.5 || !one(view, "buzzAgentSave").enabled)
       throw new Error("Brightness change not previewed as a draft")
     one(view, "buzzAgentSave").clicked()
-    if (service.agents.avatarBrightnessFor(agentId) !== 1.75 || header[0].brightness !== 1.75 || rowAvatar[0].brightness !== 1.75
+    if (service.agents.avatarBrightnessFor(agentId) !== 1.75
         || JSON.stringify(JSON.parse(readStore()).avatars[agentId]) !== JSON.stringify({art: colored, brightness: 1.75}))
       throw new Error("Agent brightness not saved")
     one(view, "buzzAgentAvatarPathClear").clicked()
@@ -203,7 +204,7 @@ ShellRoot {
         persona({id: test.createdId, name: "Elsewhere agent", relay: "wss://elsewhere.example/", community: "Elsewhere"})]), {activeRelay: null})))
         || agents.activeRelay !== "" || agents.currentRelay !== "wss://fixture.example/"
         || agents.currentAgents.length !== 1 || agents.otherAgents.length !== 1 || agents.otherAgents[0].id !== test.createdId
-        || one(offlineView, "buzzAgentOtherRow").text !== "Elsewhere agent · in Elsewhere"
+        || one(offlineView, "buzzAgentOtherRow").text !== "Elsewhere agent"
         || one(offlineView, "buzzAgentsOtherHeading").text !== "In other communities"
         || agents.startAgent(test.createdId) || agents.deleteAgent(test.createdId, false) || agents.updateAgent(test.createdId, {name: "x"})
         || agents.probeModel(test.createdId) || agents.setStartAtLogin(test.createdId, true))
@@ -216,7 +217,7 @@ ShellRoot {
         unit: "omarchy-buzz-agent-" + test.createdId + "-0123456789ab.service", state: "inactive"})]})
     if (!agents.acceptFrame(agentFrame("status", ["agent_manager"], validStatus([persona(), both])))
         || agents.currentAgents.length !== 2 || agents.otherAgents.length !== 0
-        || JSON.stringify(shown(offlineView, "buzzAgentRow").map(function(r) { return r.text })) !== JSON.stringify(["Fixture agent · runner offline", "Both agent · runner offline"])
+              || JSON.stringify(shown(offlineView, "buzzAgentRow").map(function(r) { return r.text })) !== JSON.stringify(["Fixture agent", "Both agent"])
         || shown(offlineView, "buzzAgentsOtherHeading").length
         || agents.currentInstance(agents.agent(test.createdId)).rooms[0] !== roomA
         || agents.savedFields(agents.agent(test.createdId)).rooms[0] !== roomA
@@ -386,15 +387,19 @@ ShellRoot {
           if (test.one(view, "buzzAgentsHeading").text !== "Agents" || test.shown(view, "buzzAgentsUnavailable").length)
             throw new Error("Agents section not shown for a connected agent service")
           var rows = test.shown(view, "buzzAgentRow")
-          if (rows.length !== 1 || rows[0].text !== "Fixture agent · runner offline") throw new Error("Agent row wrong: " + rows.map(function(r) { return r.text }))
+          if (rows.length !== 1 || rows[0].text !== "Fixture agent") throw new Error("Agent row is not quiet: " + rows.map(function(r) { return r.text }))
           if (test.shown(view, "buzzAgentQuickBringOnline").length !== 1
-              || test.one(view, "buzzAgentQuickBringOnline").text !== "Bring online")
+              || test.one(view, "buzzAgentQuickBringOnline").text !== "↗")
             throw new Error("Offline agent has no quick recovery action")
+          var stoppedIcons = test.shown(view, "buzzAgentStatusIcon").filter(function(icon) { return icon.status === "stopped" })
+          if (stoppedIcons.length !== 1 || stoppedIcons[0].label !== "Stopped")
+            throw new Error("Offline agent does not have the compact stopped icon")
           test.one(view, "buzzNewAgent")
           if (test.shown(view, "buzzAgentEditor").length) throw new Error("Editor open before it was asked for")
           // An agent of another community: listed below, muted, read-only.
           var other = test.one(view, "buzzAgentOtherRow")
-          if (test.one(view, "buzzAgentsOtherHeading").text !== "In other communities" || other.text !== "Remote agent · in Elsewhere"
+          if (test.one(view, "buzzAgentsOtherHeading").text !== "In other communities" || other.text !== "Remote agent"
+              || other.tooltipText.indexOf("enrolled in Elsewhere") === -1
               || other.parent.opacity >= 1)
             throw new Error("Other community's agent not listed apart: " + other.text)
           other.clicked()
@@ -527,16 +532,17 @@ ShellRoot {
           test.one(view, "buzzAgentAvatarArt").text = "[new]"
           test.one(view, "buzzAgentSave").clicked()
           test.stage = 2
-        } else if (test.stage === 2 && agents.requestState === "done" && view.agentEditorId === test.createdId) {
-          if (test.shown(view, "buzzAgentRow").length !== 2 || test.one(view, "buzzAgentTitle").text !== "Created agent"
-              || test.one(view, "buzzAgentStatus").text !== "Creating agent · done")
-            throw new Error("Created agent not listed or opened")
+        } else if (test.stage === 2 && agents.requestType === "bring_agent_online" && agents.requestState === "done"
+            && agents.agent(test.createdId).unit === "active") {
+          if (test.shown(view, "buzzAgentRow").length !== 2 || test.shown(view, "buzzAgentEditor").length
+              || test.shown(view, "buzzAgentRow")[1].text !== "Created agent")
+            throw new Error("Created agent did not return to the room after auto-start")
           if (agents.avatarArtFor(test.createdId) !== "[new]" || agents.avatarArtFor(test.agentId) !== test.pastedArt
-              || test.freshArt(test.createdId) !== "[new]" || test.one(view, "buzzAgentAvatarArt").text !== "[new]")
+              || test.freshArt(test.createdId) !== "[new]")
             throw new Error("Art pasted before create was not kept for the new agent")
-          test.one(view, "buzzAgentEnroll")
-          if (test.shown(view, "buzzAgentStart").length || test.shown(view, "buzzAgentRow")[1].text !== "Created agent · not enrolled")
-            throw new Error("Unenrolled agent offered Start")
+          if (test.shown(view, "buzzAgentQuickBringOnline").filter(function(button) { return button.agentId === test.createdId }).length
+              || test.shown(view, "buzzAgentStatusIcon").filter(function(icon) { return icon.status === "ready" }).length < 2)
+            throw new Error("Auto-started agent still offers recovery or lacks the ready icon")
           test.shown(view, "buzzAgentRow")[0].clicked()
           // Answering direct messages: a toggle saved as one changed field.
           var dms = test.one(view, "buzzAgentDms")
@@ -609,7 +615,8 @@ ShellRoot {
           var fixtureQuickAction = test.shown(view, "buzzAgentQuickBringOnline").filter(function(button) {
             return button.agentId === test.agentId
           })
-          if (test.shown(view, "buzzAgentRow")[0].text !== "Fixture agent · runner online"
+          if (test.shown(view, "buzzAgentRow")[0].text !== "Fixture agent"
+              || test.shown(view, "buzzAgentStatusIcon").filter(function(icon) { return icon.status === "ready" }).length < 1
               || test.shown(view, "buzzAgentStart").length || fixtureQuickAction.length)
             throw new Error("Running agent not shown")
           // Like rooms, the choice changes how the agent is launched: saving stops it.
@@ -620,15 +627,17 @@ ShellRoot {
           if (test.shown(view, "buzzAgentRestartNote").length) throw new Error("Restart note shown without a change")
           var sent = test.requests()
           if (sent.map(function(r) { return r.type }).join(",")
-              !== "subscribe,create_agent,create_agent,update_agent,refresh_bundle,update_agent,probe_model,probe_model,start_agent") return
+              !== "subscribe,create_agent,create_agent,bring_agent_online,update_agent,refresh_bundle,update_agent,probe_model,probe_model,start_agent") return
           var created = sent[2].fields
           if (JSON.stringify(created) !== JSON.stringify({name: "Created agent", description: "", instructions: "", harness: "claude-code",
-              model: "sonnet", rooms: [test.roomB], respondTo: "owner-only", workspace: "", answersDms: false, startAtLogin: false, acpCommand: "buzz-acp"})
-              || sent[1].id === sent[2].id || JSON.stringify(sent[3].fields) !== JSON.stringify({answersDms: true})
-              || sent[4].harness !== "codex" || Object.keys(sent[4]).sort().join(",") !== "harness,id,instanceId,type,version"
-              || JSON.stringify(sent[5].fields) !== JSON.stringify({model: "gpt-5.5"})
-              || sent[6].agentId !== test.agentId || Object.keys(sent[6]).sort().join(",") !== "agentId,id,instanceId,type,version"
-              || sent[8].agentId !== test.agentId)
+              model: "sonnet", rooms: [test.roomB], respondTo: "owner-only", workspace: "", answersDms: false, startAtLogin: true, acpCommand: "buzz-acp"})
+              || sent[1].id === sent[2].id || sent[3].agentId !== test.createdId
+              || Object.keys(sent[3]).sort().join(",") !== "agentId,id,instanceId,relay,type,version"
+              || JSON.stringify(sent[4].fields) !== JSON.stringify({answersDms: true})
+              || sent[5].harness !== "codex" || Object.keys(sent[5]).sort().join(",") !== "harness,id,instanceId,type,version"
+              || JSON.stringify(sent[6].fields) !== JSON.stringify({model: "gpt-5.5"})
+              || sent[7].agentId !== test.agentId || Object.keys(sent[7]).sort().join(",") !== "agentId,id,instanceId,type,version"
+              || sent[9].agentId !== test.agentId)
             throw new Error("Create or start request fields wrong: " + JSON.stringify(sent))
           test.one(view, "buzzAgentStop").clicked()
           test.stage = 4

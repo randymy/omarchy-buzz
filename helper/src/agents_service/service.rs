@@ -482,7 +482,7 @@ impl Service {
             }
             "stop_agent" => {
                 let (id, relay) = at()?;
-                self.stop(&id, &relay).await
+                self.stop(&id, &relay, true).await
             }
             "probe_model" => self.probe_model(&agent()?).await,
             "set_start_at_login" => {
@@ -685,7 +685,7 @@ impl Service {
         let running = blocking(move || control.state(&name)).await;
         self.units.lock().unwrap().insert(p.key(), running);
         if running != "inactive" {
-            self.stop(&p.id, &p.relay).await?;
+            self.stop(&p.id, &p.relay, false).await?;
         }
         Ok(())
     }
@@ -1284,16 +1284,29 @@ impl Service {
         Ok(())
     }
 
-    async fn stop(&self, id: &str, relay: &str) -> Result<(), &'static str> {
+    async fn stop(
+        &self,
+        id: &str,
+        relay: &str,
+        disable_at_login: bool,
+    ) -> Result<(), &'static str> {
         let persona = self.persona_at(id, relay)?;
         if persona.identity.is_none() {
             return Ok(());
         }
         let control = self.deps.control.clone();
         let name = store::unit_name(&persona.key());
-        let result = blocking(move || control.run(Op::Stop, &name)).await;
+        blocking(move || control.run(Op::Stop, &name)).await?;
+        if disable_at_login && persona.start_at_login {
+            let control = self.deps.control.clone();
+            let name = store::unit_name(&persona.key());
+            blocking(move || control.run(Op::Disable, &name)).await?;
+            let mut stopped = persona;
+            stopped.start_at_login = false;
+            self.commit(stopped)?;
+        }
         self.inspect_units().await;
-        result
+        Ok(())
     }
 
     async fn set_start_at_login(

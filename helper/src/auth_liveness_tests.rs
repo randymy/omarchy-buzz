@@ -138,6 +138,7 @@ fn fatal_categories_still_stop_the_backoff() {
         "identity_unavailable",
         "identity_missing",
         "identity_locked",
+        "relay_federated_identity_required",
         "invalid_config",
         "config_unavailable",
     ] {

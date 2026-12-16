@@ -128,6 +128,7 @@ pub fn request(bytes: &[u8]) -> Result<Request, &'static str> {
             | "remove_reaction"
             | "open_dm"
             | "set_relay"
+            | "federated_identity_sign_in"
             | "create_identity"
             | "claim_invite"
             | "accept_invite"
@@ -226,6 +227,7 @@ pub fn request(bytes: &[u8]) -> Result<Request, &'static str> {
             | "remove_room_member"
             | "notify"
             | "open_link"
+            | "federated_identity_sign_in"
     ) {
         let id = uuid::Uuid::parse_str(&r.id).map_err(|_| "invalid_request")?;
         if id.to_string() != r.id {
@@ -335,7 +337,7 @@ pub fn request(bytes: &[u8]) -> Result<Request, &'static str> {
     }
     if matches!(
         r.kind.as_str(),
-        "switch_community" | "rename_community" | "leave_community"
+        "switch_community" | "rename_community" | "leave_community" | "federated_identity_sign_in"
     ) {
         // Shape only; the helper answers `community_unknown` for anything else.
         let relay = r.relay.as_deref().ok_or("invalid_request")?;
@@ -654,6 +656,8 @@ pub struct DmOpenIntent {
 }
 pub enum Command {
     Retry,
+    /// Start the browser-based NIP-FA sign-in for a hosted community.
+    FederatedIdentitySignIn(String, tokio::sync::oneshot::Sender<Option<&'static str>>),
     FetchRecent(String),
     /// One older page for the selected room, continuing from its held cursor.
     FetchOlder(String),
@@ -1386,7 +1390,7 @@ pub struct CommunitiesView {
 /// refuses a frame with any other one, so a new entry needs a panel update.
 /// `clock_skew` is a rejected authentication with a clock offset of at least
 /// `clock::THRESHOLD` seconds.
-pub const CONNECTION_CATEGORIES: [&str; 13] = [
+pub const CONNECTION_CATEGORIES: [&str; 17] = [
     "identity_access_pending",
     "identity_missing",
     "identity_locked",
@@ -1398,6 +1402,10 @@ pub const CONNECTION_CATEGORIES: [&str; 13] = [
     "relay_unavailable",
     "relay_resource_limit",
     "relay_protocol_error",
+    "relay_federated_identity_required",
+    "federated_identity_unavailable",
+    "federated_identity_rejected",
+    "federated_identity_unsupported",
     "config_unavailable",
     "invalid_config",
 ];
@@ -1479,7 +1487,7 @@ impl Status {
     }
 }
 pub fn envelope(kind: &str, id: Option<&str>, instance: &str, s: &Status) -> serde_json::Value {
-    serde_json::json!({"version":1,"type":kind,"id":id,"instanceId":instance,"generation":s.generation,"capabilities":["connection_status","room_catalog","room_history","message_send","thread_send","room_recipients","history_auto_refresh","room_activity","agent_profiles","thread_replies","thread_summaries","dm_open","older_history","live_updates","setup_assist","community_join","invite_mint","attachments","user_status","presence","communities","people_search","message_actions","room_manage","desktop_notify","author_profiles","open_link"],"backendRevision":crate::compatibility::BUZZ_REVISION,"status":s})
+    serde_json::json!({"version":1,"type":kind,"id":id,"instanceId":instance,"generation":s.generation,"capabilities":["connection_status","room_catalog","room_history","message_send","thread_send","room_recipients","history_auto_refresh","room_activity","agent_profiles","thread_replies","thread_summaries","dm_open","older_history","live_updates","setup_assist","community_join","invite_mint","attachments","user_status","presence","communities","people_search","message_actions","room_manage","desktop_notify","author_profiles","open_link","federated_identity"],"backendRevision":crate::compatibility::BUZZ_REVISION,"status":s})
 }
 pub async fn read_line<R: tokio::io::AsyncBufRead + Unpin>(
     r: &mut R,
@@ -1972,7 +1980,8 @@ mod state_tests {
                 "room_manage",
                 "desktop_notify",
                 "author_profiles",
-                "open_link"
+                "open_link",
+                "federated_identity"
             ])
         );
         assert_eq!(v["status"]["catalog"]["state"], "unavailable");

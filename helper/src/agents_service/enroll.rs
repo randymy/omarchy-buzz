@@ -159,6 +159,7 @@ pub fn profile_event(
 fn connect_category(category: &'static str) -> &'static str {
     match category {
         "auth_rejected" => "enroll_failed",
+        "federated_identity_rejected" => "enroll_failed",
         _ => "relay_unavailable",
     }
 }
@@ -322,7 +323,7 @@ async fn publish_steps(
     .await;
     let _ = timeout(Duration::from_secs(2), conn.disconnect()).await;
     owner_steps?;
-    let mut conn = crate::auth::connect_attested(relay, agent, Some(&auth_tag))
+    let mut conn = crate::auth::connect_attested_for_owner(relay, owner, agent, tag_json)
         .await
         .map_err(connect_category)?;
     let result = publish(&mut conn, &profile_event(persona, agent, &auth_tag, at)?).await;

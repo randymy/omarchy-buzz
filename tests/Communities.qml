@@ -17,6 +17,7 @@ ShellRoot {
   readonly property string first: "wss://first.example/"
   readonly property string second: "wss://second.example/"
   readonly property string third: "wss://third.example/"
+  readonly property string omarchyCommunity: "https://omarchy-plugin.communities.buzz.xyz"
   readonly property string code: "v2.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
   readonly property string placeholder: "https://community.example.com or paste an invite link"
   Buzz.Service {
@@ -67,13 +68,13 @@ ShellRoot {
   // and read-only with only their own rooms, and a direct message with an
   // agent exists only in the community where it was opened.
   function expectAgents(current, other, dms) {
-    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current.map(function(name) { return name + " · runner offline" })),
+    check(JSON.stringify(texts("buzzAgentRow")) === JSON.stringify(current),
       "Current agents wrong: " + texts("buzzAgentRow"))
     check(JSON.stringify(texts("buzzAgentOtherRow")) === JSON.stringify(other), "Other agents wrong: " + texts("buzzAgentOtherRow"))
     check(shown("buzzAgentsOtherHeading").length === (other.length ? 1 : 0), "Other heading wrong")
     check(JSON.stringify(texts("buzzDmRow")) === JSON.stringify(dms), "Direct messages wrong: " + texts("buzzDmRow"))
   }
-  function openAgent(name) { shown("buzzAgentRow").concat(shown("buzzAgentOtherRow")).filter(function(row) { return row.text.indexOf(name + " · ") === 0 })[0].clicked() }
+  function openAgent(name) { shown("buzzAgentRow").concat(shown("buzzAgentOtherRow")).filter(function(row) { return row.text === name })[0].clicked() }
   function instanceLabels() { return texts("buzzAgentInstanceLabel") }
   function agentEntry(name) { return service.agents.agents.find(function(entry) { return entry.name === name }) }
   function editorRooms() { return shown("buzzAgentRoom").map(function(box) { return (box.checked ? "x " : "  ") + box.text }) }
@@ -90,38 +91,46 @@ ShellRoot {
         if (test.ticks > 280) throw new Error("Communities timed out at stage " + test.stage + " " + service.connection + " " + service.communityLocal)
         if (test.stage === -1) { service.retry(); test.stage = 0; return }
         if (test.stage === 0 && service.connection === "unconfigured" && service.setupAssistAvailable && service.communitiesSupported) {
-          // First setup: Join an existing community is the default, with Desktop's copy.
-          check(service.setupProvider === "join" && one("buzzSetupJoinOption").selected && !one("buzzSetupCreateOption").selected, "Join is not the default")
-          check(one("buzzSetupJoinDescription").text === "Use the community URL or invite link you received.", "Join description wrong")
+          // First setup is click-first: one field, one primary button and two links.
+          check(service.setupProvider === "join" && view.setupOnboarding, "Click-first setup is not active")
           var field = one("buzzSetupRelayUrl")
-          check(field.placeholderText === test.placeholder, "Placeholder wrong: " + field.placeholderText)
-          check(one("buzzSetupRelay").text === "Join community" && !one("buzzSetupRelay").enabled, "Join enabled while empty")
+          check(field.text === "" && field.placeholderText === "Paste your invite link", "Fresh setup field was not empty")
+          check(one("buzzSetupRelay").text === "Join" && !one("buzzSetupRelay").enabled, "Join button is wrong")
+          check(shown("buzzSetupCreateLink").length === 1 && shown("buzzSetupExistingKeyLink").length === 1, "Quiet setup links missing")
+          check(shown("buzzAgentRow").length === 0 && shown("buzzAccount").length === 0, "Sidebar was shown before connection")
           check(shown("buzzCreateIdentity").length === 0, "Identity offered before a community")
-          // Create a new community: the buzz.xyz step, then the same join field.
-          click("buzzSetupCreateOption")
-          check(service.setupProvider === "create" && shown("buzzSetupRelayUrl").length === 0, "Create did not replace the join form")
-          check(one("buzzSetupCreateDescription").text.indexOf("buzz.xyz") !== -1
-            && one("buzzSetupCreateDescription").text.indexOf("cannot create one itself") !== -1, "Create explanation wrong")
-          click("buzzSetupCreateOpen")
-          check(test.opened.length === 1 && test.opened[0] === "https://buzz.xyz", "buzz.xyz not opened: " + test.opened)
-          check(one("buzzSetupCreateInput").placeholderText === test.placeholder && !one("buzzSetupCreateJoin").enabled, "Create's join field wrong")
-          click("buzzSetupJoinOption")
+          click("buzzSetupExistingKeyLink")
+          check(view.subView === "setup-key" && shown("buzzExistingKeyCopy").length === 1 && shown("buzzExistingKeyDone").length === 1,
+            "Existing-key view did not open")
+          click("buzzHeaderBack")
+          check(view.subView === "" && view.setupOnboarding, "Existing-key view did not return to setup")
+          click("buzzSetupCreateLink")
+          check(view.subView === "create-community" && shown("buzzCommunityCreateOpen").length === 1, "Create-community link did not open")
+          click("buzzHeaderBack")
+          check(view.subView === "" && view.setupOnboarding, "Create-community view did not return to setup")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "not a link")
           test.stage = 1
         } else if (test.stage === 1 && service.communityLocal === "failed") {
-          check(service.communityCategory === "join_invalid" && one("buzzSetupJoinStatus").text === "Please enter a valid invite link or community URL",
+          check(service.communityCategory === "join_invalid" && one("buzzSetupError").text === "That link doesn't look right. Paste the whole invite link.",
             "Invalid input not explained: " + service.communityLabel)
           check(!service.sessionFailed, "A refusal ended the session")
           type("buzzSetupRelayUrl", "buzzSetupRelay", "  https://first.example/invite/" + test.code + "  ")
-          check(service.communityBusy && one("buzzSetupJoinStatus").text === "Joining…", "Joining state not shown")
+          check(service.communityBusy && one("buzzSetupRelay").text === "Joining…", "Joining state not shown")
           test.stage = 2
         } else if (test.stage === 2 && service.relay === test.first && service.communityLocal === "idle") {
-          // Saved without an identity: create one, then the invite is redeemed by itself.
-          check(service.pendingInviteInput === "https://first.example/invite/" + test.code, "Invite not kept for after the identity")
-          click("buzzCreateIdentity")
+          // Saved without an identity: Join creates one, then the invite is redeemed by itself.
+          var afterJoin = test.requests()
+          var claimAfterJoin = afterJoin.filter(function(request) { return request.type === "claim_invite" })
+          if (!service.pendingInviteInput && !claimAfterJoin.length) return
+          if (claimAfterJoin.length) check(claimAfterJoin[0].input === "https://first.example/invite/" + test.code, "Invite argument was not preserved")
           test.stage = 3
         } else if (test.stage === 3 && service.connection === "authenticated" && service.catalogState === "ready") {
-          check(service.joinSetup.state === "joined" && service.pendingInviteInput === "", "Invite not redeemed after the identity")
+          check(service.joinSetup.state === "joined", "Invite not redeemed after the identity")
+          var setupRequests = test.requests().map(function(request) { return request.type })
+          check(setupRequests.filter(function(type) { return type === "create_identity" }).length === 1
+            && setupRequests.indexOf("join_community") < setupRequests.indexOf("create_identity")
+            && setupRequests.indexOf("create_identity") < setupRequests.indexOf("claim_invite"),
+            "Join did not create exactly one identity before redeeming the invite: " + setupRequests)
           check(service.selectedRoomId === "aaaaaaaa-0000-4000-8000-0000000000f1", "First room not selected")
           service.selectRoom("aaaaaaaa-0000-4000-8000-0000000000f2")
           service.agents.retry()
@@ -158,7 +167,7 @@ ShellRoot {
           // The agent service followed the switch (asked again for status).
           check(test.agentRequests().length >= 2, "No subscribe after the switch: " + test.agentRequests())
           // Both bot is enrolled here first and in the first community too.
-          test.expectAgents(["Night bot", "Both bot"], ["vClaude · in first"], [])
+          test.expectAgents(["Night bot", "Both bot"], ["vClaude"], [])
           test.openAgent("vClaude")
           var remote = findNamed(view, "buzzAgentEditor", [])[0]
           check(remote.readOnly && one("buzzAgentCommunity").text === "Community: first"
@@ -217,7 +226,7 @@ ShellRoot {
           check(service.selectedRoomId === "aaaaaaaa-0000-4000-8000-0000000000f2", "Room memory not per community: " + service.selectedRoomId)
           // Back in vClaude's community: it is listed and editable with this community's rooms, and its DM is here.
           // Both bot is listed here too, though this is not its first community.
-          test.expectAgents(["vClaude", "Both bot"], ["Night bot · in second"], ["vClaude"])
+          test.expectAgents(["vClaude", "Both bot"], ["Night bot"], ["vClaude"])
           test.openAgent("vClaude")
           check(!findNamed(view, "buzzAgentEditor", [])[0].readOnly && one("buzzAgentCommunity").text === "Community: first", "vClaude not editable in its community")
           check(JSON.stringify(test.editorRooms()) === JSON.stringify(["x # general", "  # random"]), "vClaude's rooms not this community's: " + test.editorRooms())
@@ -241,7 +250,7 @@ ShellRoot {
           if (!left.length && test.ticks < 270) return
           check(left.length === 1 && JSON.stringify(Object.keys(left[0]).sort()) === JSON.stringify(["agentId", "id", "instanceId", "relay", "type", "version"])
             && left[0].relay === test.second, "leave_agent_community shape wrong: " + JSON.stringify(left))
-          test.expectAgents(["vClaude", "Both bot"], ["Night bot · in second"], ["vClaude"])
+          test.expectAgents(["vClaude", "Both bot"], ["Night bot"], ["vClaude"])
           check(JSON.stringify(test.instanceLabels()) === JSON.stringify(["first (this community) · runner offline"]) && shown("buzzAgentLeave").length === 0
             && shown("buzzAgentLastCommunity").length === 1, "Both bot's last community could be left: " + test.instanceLabels())
           check(!service.agents.leaveCommunity("77777777-7777-4777-8777-777777777777", test.first), "Service sent a leave for the last community")
@@ -250,7 +259,7 @@ ShellRoot {
           click("buzzAccountCreateCommunity")
           check(view.subView === "create-community" && one("buzzHeaderPlace").text === "Create a new community", "Create view header wrong")
           click("buzzCommunityCreateOpen")
-          check(test.opened.length === 2 && test.opened[1] === "https://buzz.xyz", "buzz.xyz not opened from the create view")
+          check(test.opened.length === 1 && test.opened[0] === "https://buzz.xyz", "buzz.xyz not opened from the create view")
           check(findNamed(view, "buzzCommunityCreateInput", []).filter(function(f) { return f.visible }).length === 1, "Create view has no join field")
           type("buzzCommunityCreateInput", "buzzCommunityCreateJoin", "buzz://join?relay=wss://third.example&code=" + test.code)
           test.stage = 7

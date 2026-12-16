@@ -84,22 +84,23 @@ ShellRoot {
         pending: null, modelProbe: {agentId: null, state: "idle", model: "", detail: null}, activeRelay: test.first}})
   }
   // Both agents belong to the first community: listed there, and under "In
-  // other communities" elsewhere, with the same avatar either way.
+  // other communities" elsewhere, with the same graphical identity either way.
   function agentAvatar(name) {
     var rowName = service.relay === test.first ? "buzzAgentRow" : "buzzAgentOtherRow"
-    var rows = shown(rowName).filter(function(row) { return row.text.indexOf(name + " ·") === 0 })
+    var rows = shown(rowName).filter(function(row) { return row.text === name })
     check(rows.length === 1, "Agent row missing: " + name)
-    check(rowName === "buzzAgentRow" || rows[0].text === name + " · in first", "Other community's agent row wrong: " + rows[0].text)
-    var avatars = findNamed(rows[0].parent, "buzzAvatar", [])
-    check(avatars.length === 1, "Agent avatar missing: " + name)
-    return avatars[0]
+    check(rowName === "buzzAgentRow" || rows[0].tooltipText.indexOf("enrolled in first") !== -1,
+      "Other community's agent row tooltip wrong: " + rows[0].tooltipText)
+    var identities = findNamed(rows[0].parent, "buzzAgentIdentityMark", [])
+    check(identities.length === 1, "Agent graphical identity missing: " + name)
+    return identities[0]
   }
   function expectAvatars(label) {
     var bare = agentAvatar("vBare")
-    check(!bare.usesArt && bare.text === Identicon.glyph("c".repeat(64)), label + ": an agent without art is not its identicon: " + JSON.stringify(bare.text))
+    check(bare.key === "c".repeat(64) && !bare.text, label + ": an agent identity is not graphical: " + JSON.stringify(bare.text))
     var drawn = agentAvatar("vClaude")
-    check(drawn.usesArt && !drawn.usesColor && drawn.text === " xxx  xxx\n  x    x\n     \\\n   ___",
-      label + ": stored plain art not shown as stored without its blank first line: " + JSON.stringify(drawn.text))
+    check(drawn.key === "d".repeat(64) && !drawn.text,
+      label + ": stored art leaked into the primary graphical identity: " + JSON.stringify(drawn.text))
   }
   Timer {
     interval: 100
@@ -120,7 +121,8 @@ ShellRoot {
           check(one("buzzAccountName").text === test.me.slice(0, 12) + "…", "Account name fallback wrong: " + one("buzzAccountName").text)
           check(one("buzzAccount").tooltipText.indexOf("No profile name on this community yet · Online") === 0,
             "Account tooltip wrong: " + one("buzzAccount").tooltipText)
-          // Agents: one without art, one with plain art (a blank first line).
+          // Agents: one without art, one with locally stored art; both use the
+          // same clean graphical identity surface.
           service.agents.sessionFailed = false
           check(service.agents.acceptFrame(test.agentFrame()) && view.agentsVisible, "Agent frame rejected: " + service.agents.category)
           check(service.agents.setAvatarArt(test.artAgent, test.plainArt), "Plain art not kept")
@@ -140,7 +142,7 @@ ShellRoot {
           test.arrivedAt = Date.now()
           check(one("buzzWelcomePane") && one("buzzWelcomeTitle").text === "Welcome to second", "Welcome title wrong")
           check(one("buzzWelcomeHost").text === "second.example", "Host not under the title")
-          check(one("buzzWelcomeLead").text === "Pick a room to get started.", "Lead sentence wrong")
+          check(shown("buzzWelcomeLead").length === 0, "Welcome still shows instructional lead copy")
           check(one("buzzWelcomeOpenRoomsStatus").text === "Loading open rooms…", "Open rooms loading not shown")
           check(shown("buzzHistoryScroll").length === 0 && shown("buzzRoomTitle").length === 0, "Empty room view still shown")
           check(texts().indexOf("Connect Buzz") === -1, "Stale Connect Buzz heading shown")

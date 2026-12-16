@@ -410,6 +410,23 @@ async fn enroll_start_stop_login_and_delete_through_fakes() {
         .lock()
         .unwrap()
         .contains(&unit::op_argv(Op::Enable, &name).unwrap()));
+    f.control.calls.lock().unwrap().clear();
+    f.run(serde_json::json!({"type":"stop_agent","agentId":id}))
+        .await
+        .unwrap();
+    assert!(!f.agent(&id).start_at_login);
+    assert!(f
+        .control
+        .calls
+        .lock()
+        .unwrap()
+        .contains(&unit::op_argv(Op::Stop, &name).unwrap()));
+    assert!(f
+        .control
+        .calls
+        .lock()
+        .unwrap()
+        .contains(&unit::op_argv(Op::Disable, &name).unwrap()));
     f.run(serde_json::json!({"type":"set_start_at_login","agentId":id,"enabled":false}))
         .await
         .unwrap();

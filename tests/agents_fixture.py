@@ -74,11 +74,11 @@ def agents_service():
     instance = "agents-service-fixture"
     record = {"requests": []}
     harnesses = [{"id": "claude-code", "bundle": "ready", "signedIn": False},
-                 {"id": "codex", "bundle": "stale", "signedIn": True}]
+                 {"id": "codex", "bundle": "ready" if os.environ.get("BUZZ_RECONCILE_TEST") == "1" else "stale", "signedIn": True}]
     agents = [{"id": AGENT, "name": "Fixture agent", "description": "Synthetic persona", "instructions": "Answer briefly.",
                "harness": "codex", "model": "", "acpCommand": "buzz-acp", "rooms": [ROOM_A], "respondTo": "owner-only",
                "workspace": "/home/fixture/.local/state/omarchy-buzz-room-workspaces/" + AGENT, "identity": "b" * 64,
-               "enrolled": True, "unit": "inactive", "startAtLogin": False, "answersDms": False, "published": True, "lastError": None,
+               "enrolled": True, "unit": "inactive", "startAtLogin": os.environ.get("BUZZ_RECONCILE_TEST") == "1", "answersDms": False, "published": True, "lastError": None,
                "relay": RELAY, "community": "Fixture"},
               {"id": REMOTE, "name": "Remote agent", "description": "", "instructions": "",
                "harness": "codex", "model": "", "acpCommand": "buzz-acp", "rooms": [REMOTE_ROOM], "respondTo": "owner-only",
@@ -165,6 +165,17 @@ def agents_service():
             assert sorted(request) == ["harness", "id", "instanceId", "type", "version"] and request["harness"] == "codex"
             working(request)
             harnesses[1]["bundle"] = "ready"
+            done(request)
+        elif kind == "bring_agent_online":
+            assert sorted(request) == ["agentId", "id", "instanceId", "relay", "type", "version"], request
+            assert request["agentId"] == CREATED and request["relay"] == RELAY, request
+            assert harnesses[0]["bundle"] == "ready" or harnesses[1]["bundle"] == "ready"
+            working(request)
+            created = next(agent for agent in agents if agent["id"] == CREATED)
+            created["identity"] = "c" * 64
+            created["enrolled"] = True
+            created["published"] = True
+            created["unit"] = "active"
             done(request)
         elif kind == "start_agent":
             assert sorted(request) == ["agentId", "id", "instanceId", "relay", "type", "version"], request
