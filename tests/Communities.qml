@@ -95,7 +95,8 @@ ShellRoot {
           check(service.setupProvider === "join" && view.setupOnboarding, "Click-first setup is not active")
           var field = one("buzzSetupRelayUrl")
           check(field.text === "" && field.placeholderText === "Paste your invite link", "Fresh setup field was not empty")
-          check(one("buzzSetupRelay").text === "Join" && !one("buzzSetupRelay").enabled, "Join button is wrong")
+          check(one("buzzSetupCard").visible && one("buzzSetupRelay").text === "Join"
+            && one("buzzSetupRelay").selected && !one("buzzSetupRelay").enabled, "Primary Join treatment is wrong")
           check(shown("buzzSetupCreateLink").length === 1 && shown("buzzSetupExistingKeyLink").length === 1, "Quiet setup links missing")
           check(shown("buzzAgentRow").length === 0 && shown("buzzAccount").length === 0, "Sidebar was shown before connection")
           check(shown("buzzCreateIdentity").length === 0, "Identity offered before a community")
