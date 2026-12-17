@@ -3122,6 +3122,17 @@ FocusScope {
             }
           }
           Text {
+            objectName: "buzzHostedSignInHint"
+            Layout.fillWidth: true
+            text: "Opens in your browser"
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            color: Commons.Color.foreground
+            opacity: 0.62
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Text {
             objectName: "buzzHostedSignInStatus"
             Layout.fillWidth: true
             visible: text !== ""

@@ -56,7 +56,7 @@ checkout. Confirm each before relying on it; nothing here was checked live.
 - With relay membership: an `Open rooms` list from the unscoped 39000 query
   (relay-signed, pinned signer, strict shapes; rows not in the joined catalog and
   with `visibility = open` only) with a `Join` control sending kind 9021 or a
-  9000 self-add; copy must say that open means no approval.
+  9000 self-add; the control tooltip says that open rooms need no approval.
 - A `Leave room` control sending kind 9022 (never offered to a sole owner).
 - Every new inbound shape is validated like `catalog::validated`; the relay
   signer pin (`catalog.rs:60-64`, `relay_identity_changed`) applies to all new
@@ -110,7 +110,7 @@ claim route is exempt, so invites are redeemed over HTTP while the helper is
 - Panel: invite field and **Redeem** in the setup view (also while
   disconnected) and the sidebar footer (connected without rooms, or through
   **+ Join rooms**), the terms with **I accept**, **Open rooms** with **Join**
-  and the no-approval note, and **Leave** beside the room's ↻ with a second
+  and no-approval guidance in its tooltip, and **Leave** beside the room's ↻ with a second
   click to confirm.
 
 Still unverified: a real relay's join-policy, acceptance and claim answers,
