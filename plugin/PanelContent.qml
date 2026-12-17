@@ -399,7 +399,7 @@ FocusScope {
         horizontalPadding: joinForm.setupMode ? Style.space(10) : Style.spacing.controlPaddingX
         verticalPadding: joinForm.setupMode ? Style.space(5) : Style.spacing.controlPaddingY
         enabled: joinForm.canSubmit
-        opacity: enabled || joinForm.setupMode ? 1 : 0.5
+        opacity: enabled ? 1 : (joinForm.setupMode ? 0.58 : 0.5)
         onClicked: joinForm.submit()
       }
     }
