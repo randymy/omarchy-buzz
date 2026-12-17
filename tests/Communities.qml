@@ -152,7 +152,7 @@ ShellRoot {
           join.clicked()
           check(!view.accountMenuOpen && view.subView === "join-community" && one("buzzHeaderPlace").text === "Join an existing community"
             && one("buzzHeaderBack").text === "← Back to rooms", "Join view header wrong")
-          check(one("buzzCommunityJoinDescription").text === "Use the community URL or invite link you received.", "Join view description wrong")
+          check(shown("buzzCommunityJoinDescription").length === 0, "Join view still shows redundant instructions")
           check(one("buzzCommunityInput").placeholderText === test.placeholder && !one("buzzCommunityJoin").enabled, "Join view gating wrong")
           check(shown("buzzHistoryScroll").length === 0, "Rooms still shown under the join view")
           type("buzzCommunityInput", "buzzCommunityJoin", "https://refused.example")

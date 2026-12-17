@@ -187,16 +187,6 @@ FocusScope {
           onClicked: joinBox.service.refreshOpenRooms()
         }
       }
-      Text {
-        Layout.fillWidth: true
-        text: "Anyone in this community can join an open room; no approval is needed."
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        color: Commons.Color.foreground
-        opacity: 0.6
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
       Repeater {
         model: joinBox.service ? joinBox.service.openRooms : []
         delegate: RowLayout {
@@ -427,17 +417,6 @@ FocusScope {
     property string prefix: "buzzCommunityCreate"
     Layout.fillWidth: true
     spacing: Style.space(6)
-    Text {
-      objectName: createSteps.prefix + "Description"
-      Layout.fillWidth: true
-      text: createSteps.service ? createSteps.service.createCommunityDescription : ""
-      textFormat: Text.PlainText
-      wrapMode: Text.WordWrap
-      color: Commons.Color.foreground
-      opacity: 0.7
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-    }
     Ui.Button {
       objectName: createSteps.prefix + "Open"
       text: "Open buzz.xyz"
@@ -1938,9 +1917,6 @@ FocusScope {
                   tint: root.myAvatarTint
                   pixelSize: Style.font.body
                 }
-                SettingsNote {
-                  text: "Pick an avatar from the gallery, paste your own art, or use a .ans or .txt file. It is kept locally, not published; others still see your identicon."
-                }
               }
               AvatarFileLoader {
                 id: myAvatarLoader
@@ -2149,9 +2125,6 @@ FocusScope {
               Layout.fillWidth: true
               spacing: Style.space(4)
               SettingsNote {
-                text: "Create an invite for people who already use Buzz and for people who have never used it. Only the relay's owner or admins can create invites."
-              }
-              SettingsNote {
                 objectName: "buzzInviteOffline"
                 visible: !!root.service && !root.service.inviteMintAvailable
                 text: "Connect to your relay to create invites."
@@ -2300,10 +2273,6 @@ FocusScope {
                 onClicked: if (root.service) root.service.notificationText = !root.service.notificationText
               }
             }
-            SettingsNote {
-              text: "Titled by sender and room; clicking opens that room. Not shown while that room is open in the focused panel. Counts such as \u201c3 new messages\u201d are what this session observed, not Buzz unread counts. Best-effort."
-            }
-
             SettingsCaption { text: "Window" }
             RowLayout {
               objectName: "buzzSettingsPresentation"
@@ -2330,11 +2299,6 @@ FocusScope {
               }
               Item { Layout.fillWidth: true }
             }
-            SettingsNote {
-              visible: !root.presentationSwitchEnabled
-              text: "This view's presentation is fixed by its host."
-            }
-
             SettingsCaption { text: "Shortcut" }
             SettingsNote {
               objectName: "buzzSettingsShortcut"
@@ -2491,9 +2455,6 @@ FocusScope {
             visible: text !== ""
             text: root.service ? root.service.userStatusLabel : ""
           }
-          SettingsNote {
-            text: "Everyone in your community can see your status. It clears itself after the time you choose."
-          }
         }
         Item { Layout.fillHeight: true }
       }
@@ -2508,10 +2469,6 @@ FocusScope {
         Layout.fillHeight: true
         Layout.preferredWidth: Style.space(400)
         spacing: Style.space(8)
-        SettingsNote {
-          objectName: "buzzCommunityJoinDescription"
-          text: root.service ? root.service.joinCommunityDescription : ""
-        }
         SettingsNote {
           visible: !!root.service && root.service.sampleMode
           text: "Not available with sample data."
@@ -2557,9 +2514,6 @@ FocusScope {
         Layout.fillHeight: true
         Layout.preferredWidth: Style.space(400)
         spacing: Style.space(8)
-        SettingsNote {
-          text: "Anyone in this community can join an open room. A private room is joined only by people you add."
-        }
         SettingsCaption { text: "Name" }
         Ui.TextField {
           id: newRoomName
