@@ -393,9 +393,13 @@ FocusScope {
           : joinForm.setupMode ? "Join" : "Join community"
         tooltipText: "Join with this community URL or invite link"
         focusable: true
+        selected: joinForm.setupMode
         bordered: !joinForm.setupMode
+        fontSize: joinForm.setupMode ? Style.font.body * 1.05 : Style.font.body
+        horizontalPadding: joinForm.setupMode ? Style.space(10) : Style.spacing.controlPaddingX
+        verticalPadding: joinForm.setupMode ? Style.space(5) : Style.spacing.controlPaddingY
         enabled: joinForm.canSubmit
-        opacity: enabled ? 1 : 0.5
+        opacity: enabled || joinForm.setupMode ? 1 : 0.5
         onClicked: joinForm.submit()
       }
     }
@@ -2998,57 +3002,80 @@ FocusScope {
           Layout.fillHeight: true
           Layout.maximumWidth: Style.space(680)
           Layout.alignment: Qt.AlignHCenter
-          spacing: Style.space(10)
+          spacing: Style.space(12)
           Item { Layout.fillHeight: true }
           OnboardingHero {
             objectName: "buzzSetupHero"
             title: "Join your team on Buzz"
+            prominent: true
           }
-          CommunityJoinForm {
-            id: clickFirstJoinForm
-            objectName: "buzzSetupJoinForm"
-            service: root.service
-            fieldName: "buzzSetupRelayUrl"
-            buttonName: "buzzSetupRelay"
-            statusName: "buzzSetupJoinStatus"
-            setupMode: true
-            showStatus: false
-            visible: !root.setupResumeShown
-          }
-          ColumnLayout {
-            objectName: "buzzSetupResume"
-            visible: root.setupResumeShown
+          Rectangle {
+            objectName: "buzzSetupCard"
             Layout.fillWidth: true
-            spacing: Style.space(6)
-            Text {
-              Layout.fillWidth: true
-              text: "Continue joining " + root.communityHost
-              textFormat: Text.PlainText
-              horizontalAlignment: Text.AlignHCenter
-              color: Commons.Color.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.body * 1.15
-              font.bold: true
-            }
-            Ui.Button {
-              objectName: "buzzCreateIdentity"
-              Layout.alignment: Qt.AlignHCenter
-              text: "Continue"
-              tooltipText: "Create an identity on this device and continue"
-              focusable: true
-              bordered: false
-              enabled: !!root.service && root.service.canCreateIdentity
-              opacity: enabled ? 1 : 0.5
-              onClicked: if (root.service) root.service.createIdentity()
-            }
-            Ui.Button {
-              objectName: "buzzSetupDifferentInvite"
-              Layout.alignment: Qt.AlignHCenter
-              text: "Use a different invite"
-              tooltipText: "Enter a different community URL or invite link"
-              focusable: true
-              bordered: false
-              onClicked: root.setupUseDifferentInvite = true
+            Layout.preferredWidth: Style.space(600)
+            Layout.alignment: Qt.AlignHCenter
+            implicitHeight: setupCardContent.implicitHeight + Style.space(24)
+            color: Util.alpha(Commons.Color.foreground, 0.045)
+            border.color: Util.alpha(Commons.Color.foreground, 0.16)
+            border.width: Math.max(1, Style.space(1))
+            radius: Style.cornerRadius * 1.5
+            ColumnLayout {
+              id: setupCardContent
+              anchors.fill: parent
+              anchors.margins: Style.space(12)
+              spacing: Style.space(8)
+              CommunityJoinForm {
+                id: clickFirstJoinForm
+                objectName: "buzzSetupJoinForm"
+                service: root.service
+                fieldName: "buzzSetupRelayUrl"
+                buttonName: "buzzSetupRelay"
+                statusName: "buzzSetupJoinStatus"
+                setupMode: true
+                showStatus: false
+                visible: !root.setupResumeShown
+              }
+              ColumnLayout {
+                objectName: "buzzSetupResume"
+                visible: root.setupResumeShown
+                Layout.fillWidth: true
+                spacing: Style.space(8)
+                Text {
+                  Layout.fillWidth: true
+                  text: "Continue joining " + root.communityHost
+                  textFormat: Text.PlainText
+                  horizontalAlignment: Text.AlignHCenter
+                  color: Commons.Color.foreground
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body * 1.15
+                  font.bold: true
+                }
+                Ui.Button {
+                  objectName: "buzzCreateIdentity"
+                  Layout.alignment: Qt.AlignHCenter
+                  text: "Continue"
+                  tooltipText: "Create an identity on this device and continue"
+                  focusable: true
+                  selected: true
+                  fontSize: Style.font.body * 1.05
+                  horizontalPadding: Style.space(12)
+                  verticalPadding: Style.space(5)
+                  enabled: !!root.service && root.service.canCreateIdentity
+                  opacity: enabled ? 1 : 0.55
+                  onClicked: if (root.service) root.service.createIdentity()
+                }
+                Ui.Button {
+                  objectName: "buzzSetupDifferentInvite"
+                  Layout.alignment: Qt.AlignHCenter
+                  text: "Use a different invite"
+                  tooltipText: "Enter a different community URL or invite link"
+                  focusable: true
+                  bordered: false
+                  fontSize: Style.font.caption
+                  opacity: 0.72
+                  onClicked: root.setupUseDifferentInvite = true
+                }
+              }
             }
           }
           RowLayout {
@@ -3060,6 +3087,8 @@ FocusScope {
               tooltipText: "Create a community at buzz.xyz"
               focusable: true
               bordered: false
+              fontSize: Style.font.caption
+              opacity: 0.72
               onClicked: root.openCommunityView("create")
             }
             Text {
@@ -3076,6 +3105,8 @@ FocusScope {
               tooltipText: "Enroll an existing Buzz identity"
               focusable: true
               bordered: false
+              fontSize: Style.font.caption
+              opacity: 0.72
               onClicked: root.openExistingKeySetup()
             }
           }

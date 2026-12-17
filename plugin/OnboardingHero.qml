@@ -13,23 +13,25 @@ Rectangle {
   property string stepLabel: ""
   property int progress: 0
   property int total: 3
+  property bool prominent: false
 
   Layout.fillWidth: true
-  implicitHeight: body.implicitHeight + Style.space(28)
-  radius: Style.cornerRadius * 1.5
-  color: Util.alpha(Commons.Color.accent, 0.12)
-  border.color: Util.alpha(Commons.Color.accent, 0.32)
-  border.width: Math.max(1, Style.space(1))
+  implicitHeight: body.implicitHeight + (root.prominent ? Style.space(8) : Style.space(28))
+  radius: root.prominent ? 0 : Style.cornerRadius * 1.5
+  color: root.prominent ? "transparent" : Util.alpha(Commons.Color.accent, 0.12)
+  border.color: root.prominent ? "transparent" : Util.alpha(Commons.Color.accent, 0.32)
+  border.width: root.prominent ? 0 : Math.max(1, Style.space(1))
 
   ColumnLayout {
     id: body
     anchors.fill: parent
-    anchors.margins: Style.space(14)
-    spacing: Style.space(8)
+    anchors.margins: root.prominent ? 0 : Style.space(14)
+    spacing: root.prominent ? Style.space(4) : Style.space(8)
 
     RowLayout {
       Layout.fillWidth: true
       spacing: Style.space(8)
+      visible: !root.prominent
 
       Rectangle {
         Layout.preferredWidth: Style.space(12)
@@ -77,6 +79,19 @@ Rectangle {
       opacity: 0.82
       font.family: Style.font.family
       font.pixelSize: Style.font.body
+      horizontalAlignment: root.prominent ? Text.AlignHCenter : Text.AlignLeft
+    }
+
+    Text {
+      Layout.fillWidth: true
+      visible: root.prominent
+      text: root.title
+      textFormat: Text.PlainText
+      horizontalAlignment: Text.AlignHCenter
+      color: Commons.Color.foreground
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body * 1.7
+      font.bold: true
     }
 
     Row {
