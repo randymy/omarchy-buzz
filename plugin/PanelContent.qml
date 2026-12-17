@@ -527,6 +527,10 @@ FocusScope {
   readonly property bool connected: !!service && (service.sampleMode || service.connection === "authenticated")
   readonly property bool setupOnboarding: !!service && !service.sampleMode && !connected
     && service.setupAssistAvailable && service.communitiesSupported && service.identity === ""
+  readonly property bool hostedSignInOnboarding: !!service && !service.sampleMode && !connected
+    && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_unavailable"].indexOf(service.category) !== -1
+    && service.federatedIdentityAvailable
+  readonly property bool focusedOnboarding: setupOnboarding || hostedSignInOnboarding
   readonly property bool setupResumeShown: setupOnboarding && service.relay !== "" && !setupUseDifferentInvite
   property bool setupUseDifferentInvite: false
   property string setupSubView: ""
@@ -885,7 +889,7 @@ FocusScope {
   readonly property bool threadOpen: !agentEditorShown && !settingsOpen && !statusOpen && communityView === "" && !!service && service.threadRootId !== "" && service.threadRoot !== null
   // An open thread sits beside the room. Narrow windows give up the room list
   // first, then the room itself, so the thread always has a readable column.
-  readonly property bool showRooms: !setupOnboarding && (!threadOpen || width >= Style.space(1100))
+  readonly property bool showRooms: !focusedOnboarding && (!threadOpen || width >= Style.space(1100))
   readonly property bool showTimeline: !threadOpen || width >= Style.space(640)
   readonly property var activeComposer: threadOpen && service.replyRootId !== "" ? threadComposer : roomComposer
   readonly property var mentionMatches: activeComposer.mentionMatches
@@ -1245,7 +1249,8 @@ FocusScope {
       Text {
         objectName: "buzzHeaderStatus"
         Layout.fillWidth: true
-        text: !root.service ? "Service unavailable" : root.service.sampleMode ? "Sample data"
+        text: !root.service ? "Service unavailable" : root.hostedSignInOnboarding ? ""
+          : root.service.sampleMode ? "Sample data"
           : root.service.federatedIdentityLabel !== "" ? root.service.federatedIdentityLabel
           : (root.service.sendSupported || root.service.connection !== "authenticated" ? "" : "Read-only · ") + root.service.statusLabel
         textFormat: Text.PlainText
@@ -2905,7 +2910,7 @@ FocusScope {
           }
         }
         RowLayout {
-          visible: !root.welcomeShown && !root.setupOnboarding
+          visible: !root.welcomeShown && !root.focusedOnboarding
           Layout.fillWidth: true
           spacing: Style.space(8)
           Text {
@@ -3125,6 +3130,59 @@ FocusScope {
           Item { Layout.fillHeight: true }
         }
         ColumnLayout {
+          objectName: "buzzHostedSignInOnboarding"
+          visible: root.hostedSignInOnboarding
+          Layout.fillWidth: true
+          Layout.fillHeight: true
+          Layout.maximumWidth: Style.space(520)
+          Layout.alignment: Qt.AlignHCenter
+          spacing: Style.space(12)
+          Item { Layout.fillHeight: true }
+          OnboardingHero {
+            objectName: "buzzHostedSignInHero"
+            title: "Sign in to Buzz"
+            prominent: true
+          }
+          Rectangle {
+            objectName: "buzzHostedSignInCard"
+            Layout.fillWidth: true
+            implicitHeight: hostedSignInAction.implicitHeight + Style.space(24)
+            color: Util.alpha(Commons.Color.foreground, 0.045)
+            border.color: Util.alpha(Commons.Color.foreground, 0.16)
+            border.width: Math.max(1, Style.space(1))
+            radius: Style.cornerRadius * 1.5
+            Ui.Button {
+              id: hostedSignInAction
+              objectName: "buzzSetupHostedSignIn"
+              anchors.centerIn: parent
+              text: root.service && root.service.federatedIdentityBusy ? "Signing in…" : "Sign in with Buzz"
+              tooltipText: "Sign in to this hosted Buzz community in your browser"
+              focusable: true
+              selected: true
+              fontSize: Style.font.body * 1.05
+              horizontalPadding: Style.space(12)
+              verticalPadding: Style.space(5)
+              enabled: !!root.service && !root.service.federatedIdentityBusy
+              opacity: enabled ? 1 : 0.58
+              onClicked: if (root.service) root.service.signInHostedCommunity(root.service.relay)
+            }
+          }
+          Text {
+            objectName: "buzzHostedSignInStatus"
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: root.service ? root.service.federatedIdentityLabel : ""
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            color: Commons.Color.foreground
+            opacity: 0.72
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+          }
+          Item { Layout.fillHeight: true }
+        }
+        ColumnLayout {
           objectName: "buzzExistingKeyView"
           visible: root.subView === "setup-key"
           Layout.fillWidth: true
@@ -3174,7 +3232,7 @@ FocusScope {
           Item { Layout.fillHeight: true }
         }
         ColumnLayout {
-          visible: !root.connected && !root.setupOnboarding
+          visible: !root.connected && !root.focusedOnboarding
           Layout.fillWidth: true
           spacing: Style.space(8)
           OnboardingHero {
