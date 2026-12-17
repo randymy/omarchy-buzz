@@ -116,12 +116,11 @@ ShellRoot {
           if (!service.publicKeyCopied || shown("buzzCopyPublicKey")[0].text !== "Copied") throw new Error("Copy not confirmed")
           if (service.setupRelay("wss://fixture.example") || service.createIdentity())
             throw new Error("Setup sent while authenticated")
-          // No rooms yet: the welcome pane lists the open rooms, saying they need
-          // no approval; the sidebar's copy stays folded beside it.
+          // No rooms yet: the welcome pane lists the open rooms.
           if (shown("buzzWelcomePane").length !== 1 || shown("buzzJoinFooter").length !== 0
               || shown("buzzWelcomeOpenRooms").length !== 1 || shown("buzzWelcomeOpenRoom").length !== 1
-              || findNamed(view, "buzzWelcomeOpenRooms", [])[0].children.every(function(c) { return !c.text || c.text.indexOf("no approval") === -1 }))
-            throw new Error("Open rooms not offered with their no-approval note")
+              || shown("buzzWelcomeOpenRoomJoin")[0].tooltipText.indexOf("no approval") === -1)
+            throw new Error("Open rooms not offered")
           if (service.joinRoom("bbbbbbbb-0000-4000-8000-00000000000b")) throw new Error("Joined a room that is not listed as open")
           click("buzzWelcomeOpenRoomJoin")
           test.stage = 8
