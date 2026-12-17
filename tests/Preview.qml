@@ -73,7 +73,7 @@ ShellRoot {
         || shown("buzzHostedSignInOnboarding") !== 1
         || shown("buzzHostedSignInCard") !== 1
         || shown("buzzHostedSignInHint") !== 1
-        || one("buzzHostedSignInHint").text !== "Opens in your browser"
+        || findNamed(setupView, "buzzHostedSignInHint", [])[0].text !== "Opens in your browser"
         || shown("buzzSetupJoin") || shown("buzzSetupInstructions") || shown("buzzAccount")
         || setupService.reconnecting)
       throw new Error("Hosted federated-identity screen is not focused")
