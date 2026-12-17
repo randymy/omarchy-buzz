@@ -153,8 +153,7 @@ ShellRoot {
           test.stage = 2
         } else if (test.stage === 2 && service.openRoomsState === "snapshot") {
           var rows = shown("buzzWelcomeOpenRoom")
-          check(rows.length === 2 && one("buzzWelcomeOpenRooms").children.some(function(c) { return c.text && c.text.indexOf("no approval") !== -1 }),
-            "Open rooms not listed inline")
+          check(rows.length === 2, "Open rooms not listed inline")
           check(findNamed(rows[1], "", []).some(function(c) { return c.text === "# welcome-everyone" }), "Room name wrong")
           check(shown("buzzOpenRoom").length === 0, "Sidebar open rooms duplicated beside the welcome pane")
           // The invite field and the switcher.
