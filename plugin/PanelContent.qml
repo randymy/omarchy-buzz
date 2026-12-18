@@ -507,7 +507,7 @@ FocusScope {
   readonly property bool setupOnboarding: !!service && !service.sampleMode && !connected
     && service.setupAssistAvailable && service.communitiesSupported && service.identity === ""
   readonly property bool hostedSignInOnboarding: !!service && !service.sampleMode && !connected
-    && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_unavailable"].indexOf(service.category) !== -1
+    && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_mismatch", "federated_identity_unavailable"].indexOf(service.category) !== -1
     && service.federatedIdentityAvailable
   readonly property bool focusedOnboarding: setupOnboarding || hostedSignInOnboarding
   readonly property bool setupResumeShown: setupOnboarding && service.relay !== "" && !setupUseDifferentInvite
@@ -2043,7 +2043,7 @@ FocusScope {
                     Ui.Button {
                       objectName: "buzzCommunityHostedSignIn"
                       visible: communityRow.modelData.active && !!root.service
-                        && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_unavailable"].indexOf(root.service.category) !== -1
+                        && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_mismatch", "federated_identity_unavailable"].indexOf(root.service.category) !== -1
                         && root.service.federatedIdentityAvailable
                       text: root.service && root.service.federatedIdentityBusy ? "Signing in…" : "Sign in"
                       tooltipText: "Sign in to this hosted Buzz community in your browser"
@@ -3319,7 +3319,7 @@ FocusScope {
           }
           Ui.Button {
             objectName: "buzzSetupHostedSignIn"
-            visible: !!root.service && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_unavailable"].indexOf(root.service.category) !== -1
+            visible: !!root.service && ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_mismatch", "federated_identity_unavailable"].indexOf(root.service.category) !== -1
               && root.service.federatedIdentityAvailable
             text: root.service && root.service.federatedIdentityBusy ? "Signing in…" : "Sign in with Buzz"
             tooltipText: "Sign in to this hosted Buzz community in your browser"

@@ -10,7 +10,7 @@ use base64::Engine;
 use nostr::{
     hashes::{sha256, Hash},
     nips::nip98::{HttpData, HttpMethod},
-    EventBuilder, JsonUtil, Keys, Tag,
+    EventBuilder, JsonUtil, Keys, Kind, Tag,
 };
 use reqwest::{
     header::{HeaderValue, ACCEPT, CONTENT_TYPE},
@@ -51,6 +51,22 @@ struct ExchangeResponse {
 #[derive(Deserialize)]
 struct SessionResponse {
     expires_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct IdentityBindingChallenge {
+    challenge_id: String,
+    nonce: String,
+    verification_code: String,
+    origin: String,
+    expires_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum IdentityBindingState {
+    Same,
+    Unlinked,
+    Different,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -566,6 +582,191 @@ async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'st
     Ok(response.expires_at)
 }
 
+async fn builderlab_json(
+    session: &Session,
+    method: reqwest::Method,
+    path: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, &'static str> {
+    let body = serde_json::to_vec(&body).map_err(|_| "federated_identity_unavailable")?;
+    let response = client()?
+        .request(method, format!("{ADAPTER_BASE}{path}"))
+        .header("X-BB-Session-Credential", &session.session_token)
+        .header("Origin", BUILDERLAB_ORIGIN)
+        .header(CONTENT_TYPE, "application/json")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    let status = response.status();
+    let body = bounded_body(response).await?;
+    let value: serde_json::Value =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if !status.is_success() {
+        if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+            return Err("federated_identity_rejected");
+        }
+        if value.get("error").is_none() {
+            return Err("federated_identity_unavailable");
+        }
+    }
+    Ok(value)
+}
+
+fn identity_binding_pubkey(value: &serde_json::Value) -> Option<&str> {
+    [
+        value.get("nostr_pubkey"),
+        value.get("public_key"),
+        value.get("pubkey"),
+        value.get("identity").and_then(|v| v.get("nostr_pubkey")),
+        value.get("identity").and_then(|v| v.get("public_key")),
+        value.get("identity").and_then(|v| v.get("pubkey")),
+        value.get("identity").and_then(|v| v.get("pubkey_hex")),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(serde_json::Value::as_str)
+}
+
+fn identity_binding_state(value: &serde_json::Value, local_pubkey: &str) -> IdentityBindingState {
+    if value
+        .get("error")
+        .and_then(|error| error.get("code"))
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|code| code == "missing_mapping")
+        && value
+            .get("error")
+            .and_then(|error| error.get("setup_needed"))
+            .and_then(serde_json::Value::as_bool)
+            .is_some_and(|setup_needed| setup_needed)
+    {
+        return IdentityBindingState::Unlinked;
+    }
+    if let Some(pubkey) = identity_binding_pubkey(value) {
+        return if pubkey == local_pubkey {
+            IdentityBindingState::Same
+        } else {
+            IdentityBindingState::Different
+        };
+    }
+    let explicitly_unlinked = value
+        .get("linked")
+        .and_then(serde_json::Value::as_bool)
+        .or_else(|| {
+            value
+                .get("identity")
+                .and_then(|v| v.get("linked"))
+                .and_then(serde_json::Value::as_bool)
+        })
+        .is_some_and(|linked| !linked)
+        || value
+            .get("status")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|status| status == "unlinked");
+    if explicitly_unlinked {
+        IdentityBindingState::Unlinked
+    } else {
+        // An ambiguous response must never be treated as permission to bind.
+        IdentityBindingState::Different
+    }
+}
+
+fn binding_event(
+    keys: &Keys,
+    challenge: &IdentityBindingChallenge,
+) -> Result<String, &'static str> {
+    if challenge.origin != BUILDERLAB_ORIGIN
+        || challenge.challenge_id.trim().is_empty()
+        || challenge.nonce.trim().is_empty()
+        || challenge.verification_code.len() != 6
+        || !challenge
+            .verification_code
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+        || challenge.expires_at.trim().is_empty()
+    {
+        return Err("federated_identity_rejected");
+    }
+    let tags = [
+        ["challenge_id", challenge.challenge_id.as_str()],
+        ["nonce", challenge.nonce.as_str()],
+        ["verification_code", challenge.verification_code.as_str()],
+        ["audience", "buzz:nostr-identity"],
+        ["action", "bind_nostr_identity"],
+        ["protocol", "buzz-nostr-identity"],
+        ["version", "1"],
+        ["origin", challenge.origin.as_str()],
+        ["expires_at", challenge.expires_at.as_str()],
+    ]
+    .into_iter()
+    .map(|tag| Tag::parse(tag).map_err(|_| "federated_identity_rejected"))
+    .collect::<Result<Vec<_>, _>>()?;
+    EventBuilder::new(Kind::Custom(24243), "")
+        .tags(tags)
+        .sign_with_keys(keys)
+        .map(|event| event.as_json())
+        .map_err(|_| "federated_identity_rejected")
+}
+
+async fn ensure_identity_binding(session: &Session, keys: &Keys) -> Result<(), &'static str> {
+    let current = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/current",
+        serde_json::json!({}),
+    )
+    .await?;
+    match identity_binding_state(&current, &keys.public_key().to_hex()) {
+        IdentityBindingState::Same => return Ok(()),
+        IdentityBindingState::Different => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=binding result=different_identity");
+            return Err("federated_identity_mismatch");
+        }
+        IdentityBindingState::Unlinked => {}
+    }
+
+    let challenge = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/challenge",
+        serde_json::json!({ "origin": BUILDERLAB_ORIGIN }),
+    )
+    .await?;
+    if challenge.get("error").is_some() {
+        return Err("federated_identity_rejected");
+    }
+    let challenge: IdentityBindingChallenge =
+        serde_json::from_value(challenge).map_err(|_| "federated_identity_rejected")?;
+    let signed_payload = binding_event(keys, &challenge)?;
+    let verified = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/verify",
+        serde_json::json!({
+            "challenge_id": challenge.challenge_id,
+            "nonce": challenge.nonce,
+            "signed_payload": signed_payload,
+        }),
+    )
+    .await?;
+    if verified.get("error").is_some() {
+        return Err("federated_identity_rejected");
+    }
+    let current = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/current",
+        serde_json::json!({}),
+    )
+    .await?;
+    if identity_binding_state(&current, &keys.public_key().to_hex()) != IdentityBindingState::Same {
+        return Err("federated_identity_rejected");
+    }
+    eprintln!("omarchy-buzz: hosted sign-in stage=binding result=ok");
+    Ok(())
+}
+
 /// Starts the browser flow and commits the session only after the adapter's
 /// session check agrees with the exchange response.
 pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str> {
@@ -617,14 +818,21 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         callback_response(callback.stream, false).await;
         return Err("federated_identity_rejected");
     }
-    match save_session(relay, keys, &session) {
-        Ok(()) => {
-            eprintln!("omarchy-buzz: hosted sign-in stage=keyring result=ok");
-            callback_response(callback.stream, true).await;
-            Ok(())
-        }
+    match ensure_identity_binding(&session, keys).await {
+        Ok(()) => match save_session(relay, keys, &session) {
+            Ok(()) => {
+                eprintln!("omarchy-buzz: hosted sign-in stage=keyring result=ok");
+                callback_response(callback.stream, true).await;
+                Ok(())
+            }
+            Err(error) => {
+                eprintln!("omarchy-buzz: hosted sign-in stage=keyring result={error}");
+                callback_response(callback.stream, false).await;
+                Err(error)
+            }
+        },
         Err(error) => {
-            eprintln!("omarchy-buzz: hosted sign-in stage=keyring result={error}");
+            eprintln!("omarchy-buzz: hosted sign-in stage=binding result={error}");
             callback_response(callback.stream, false).await;
             Err(error)
         }
@@ -765,5 +973,48 @@ mod tests {
         )
         .unwrap();
         assert_eq!(response.expires_at, "2030-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn identity_binding_state_never_treats_another_key_as_unlinked() {
+        let current = serde_json::json!({
+            "linked": false,
+            "nostr_pubkey": "other"
+        });
+        assert_eq!(
+            identity_binding_state(&current, "local"),
+            IdentityBindingState::Different
+        );
+    }
+
+    #[test]
+    fn identity_binding_state_requires_explicit_unlinked_response() {
+        assert_eq!(
+            identity_binding_state(&serde_json::json!({}), "local"),
+            IdentityBindingState::Different
+        );
+        assert_eq!(
+            identity_binding_state(&serde_json::json!({ "linked": false }), "local"),
+            IdentityBindingState::Unlinked
+        );
+    }
+
+    #[test]
+    fn identity_binding_event_matches_desktop_shape() {
+        let keys = Keys::generate();
+        let challenge = IdentityBindingChallenge {
+            challenge_id: "550e8400-e29b-41d4-a716-446655440000".into(),
+            nonce: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"[..43].into(),
+            verification_code: "123456".into(),
+            origin: BUILDERLAB_ORIGIN.into(),
+            expires_at: "2030-01-01T00:00:00Z".into(),
+        };
+        let event: nostr::Event =
+            serde_json::from_str(&binding_event(&keys, &challenge).unwrap()).unwrap();
+        assert_eq!(event.kind, Kind::Custom(24243));
+        assert_eq!(event.content, "");
+        assert_eq!(event.pubkey, keys.public_key());
+        assert!(event.verify_id());
+        assert!(event.verify_signature());
     }
 }
