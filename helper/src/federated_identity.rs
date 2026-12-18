@@ -272,7 +272,12 @@ fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'stati
     }
 }
 
-async fn callback(listener: TcpListener) -> Result<String, &'static str> {
+struct CallbackRequest {
+    stream: tokio::net::TcpStream,
+    code: String,
+}
+
+async fn callback(listener: TcpListener) -> Result<CallbackRequest, &'static str> {
     let (mut stream, _) = timeout(LOGIN_TIMEOUT, listener.accept())
         .await
         .map_err(|_| "federated_identity_unavailable")?
@@ -296,19 +301,26 @@ async fn callback(listener: TcpListener) -> Result<String, &'static str> {
         .ok()
         .and_then(|request| code_from_callback(request).ok())
         .ok_or("federated_identity_rejected")?;
-    let body = if result.1.is_some() {
-        "Buzz sign-in was not completed. You can close this tab."
-    } else {
+    if result.1.is_some() {
+        return Err("federated_identity_rejected");
+    }
+    Ok(CallbackRequest {
+        stream,
+        code: result.0,
+    })
+}
+
+async fn callback_response(mut stream: tokio::net::TcpStream, success: bool) {
+    let body = if success {
         "Buzz sign-in completed. You can close this tab."
+    } else {
+        "Buzz sign-in could not be completed. Return to Buzz and try again."
     };
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         body.len(), body
     );
     let _ = stream.write_all(response.as_bytes()).await;
-    result
-        .1
-        .map_or(Ok(result.0), |_| Err("federated_identity_rejected"))
 }
 
 async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &'static str> {
@@ -323,12 +335,17 @@ async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &
         .await
         .map_err(|_| "federated_identity_unavailable")?;
     if response.status() != StatusCode::OK {
+        eprintln!(
+            "omarchy-buzz: hosted sign-in stage=exchange status={}",
+            response.status()
+        );
         return Err(if response.status() == StatusCode::UNAUTHORIZED {
             "federated_identity_rejected"
         } else {
             "federated_identity_unavailable"
         });
     }
+    eprintln!("omarchy-buzz: hosted sign-in stage=exchange status=200");
     let body = bounded_body(response).await?;
     let response: ExchangeResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
@@ -496,12 +513,17 @@ async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'st
         .await
         .map_err(|_| "federated_identity_unavailable")?;
     if response.status() != StatusCode::OK {
+        eprintln!(
+            "omarchy-buzz: hosted sign-in stage=session status={}",
+            response.status()
+        );
         return Err(if response.status() == StatusCode::UNAUTHORIZED {
             "federated_identity_rejected"
         } else {
             "federated_identity_unavailable"
         });
     }
+    eprintln!("omarchy-buzz: hosted sign-in stage=session status=200");
     let body = bounded_body(response).await?;
     let response: SessionResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
@@ -532,13 +554,47 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .append_pair("handoff_challenge", &challenge)
         .append_pair("handoff_challenge_method", "S256");
     crate::links::open_browser(login.as_str())?;
-    let code = callback(listener).await?;
-    let session = exchange(&code, &secret, &format!("{ADAPTER_BASE}/v1/login/exchange")).await?;
-    let expires_at = check_session(&session, &format!("{ADAPTER_BASE}/v1/session")).await?;
+    let callback = callback(listener).await?;
+    eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
+    let session = match exchange(
+        &callback.code,
+        &secret,
+        &format!("{ADAPTER_BASE}/v1/login/exchange"),
+    )
+    .await
+    {
+        Ok(session) => session,
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=exchange result={error}");
+            callback_response(callback.stream, false).await;
+            return Err(error);
+        }
+    };
+    let expires_at = match check_session(&session, &format!("{ADAPTER_BASE}/v1/session")).await {
+        Ok(expires_at) => expires_at,
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=session result={error}");
+            callback_response(callback.stream, false).await;
+            return Err(error);
+        }
+    };
     if !same_expiry(&expires_at, &session.expires_at) {
+        eprintln!("omarchy-buzz: hosted sign-in stage=expiry result=mismatch");
+        callback_response(callback.stream, false).await;
         return Err("federated_identity_rejected");
     }
-    save_session(relay, keys, &session)
+    match save_session(relay, keys, &session) {
+        Ok(()) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=keyring result=ok");
+            callback_response(callback.stream, true).await;
+            Ok(())
+        }
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=keyring result={error}");
+            callback_response(callback.stream, false).await;
+            Err(error)
+        }
+    }
 }
 
 /// Returns a fresh assertion for a hosted relay when a browser session exists.
