@@ -30,6 +30,7 @@ const KEYRING_SERVICE: &str = "omarchy-buzz.federated-identity.v1";
 const AGENT_KEYRING_SERVICE: &str = "omarchy-buzz.federated-agent.v1";
 const ADAPTER_BASE: &str = "https://app.builderlab.xyz/api/goose";
 const CALLBACK_PATH: &str = "/omarchy-buzz/callback";
+const BUILDERLAB_ORIGIN: &str = "https://app.builderlab.xyz";
 const RESPONSE_BYTES: usize = 64 * 1024;
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -254,7 +255,10 @@ fn exchange_error_class(body: &[u8]) -> &'static str {
     }
 }
 
-fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'static str> {
+fn code_from_callback(
+    request: &str,
+    expected_path: &str,
+) -> Result<(String, Option<String>), &'static str> {
     let line = request
         .lines()
         .next()
@@ -266,7 +270,7 @@ fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'stati
         .ok_or("federated_identity_rejected")?;
     let url = url::Url::parse(&format!("http://127.0.0.1{target}"))
         .map_err(|_| "federated_identity_rejected")?;
-    if url.path() != CALLBACK_PATH {
+    if url.path() != expected_path {
         return Err("federated_identity_rejected");
     }
     let code = url
@@ -289,7 +293,10 @@ struct CallbackRequest {
     code: String,
 }
 
-async fn callback(listener: TcpListener) -> Result<CallbackRequest, &'static str> {
+async fn callback(
+    listener: TcpListener,
+    expected_path: &str,
+) -> Result<CallbackRequest, &'static str> {
     let (mut stream, _) = timeout(LOGIN_TIMEOUT, listener.accept())
         .await
         .map_err(|_| "federated_identity_unavailable")?
@@ -311,7 +318,7 @@ async fn callback(listener: TcpListener) -> Result<CallbackRequest, &'static str
     }
     let result = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|request| code_from_callback(request).ok())
+        .and_then(|request| code_from_callback(request, expected_path).ok())
         .ok_or("federated_identity_rejected")?;
     if result.1.is_some() {
         callback_response(stream, false).await;
@@ -343,6 +350,7 @@ async fn exchange(code: &str, endpoint: &str) -> Result<Session, &'static str> {
         .post(endpoint)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
+        .header("Origin", BUILDERLAB_ORIGIN)
         .body(body)
         .send()
         .await
@@ -534,6 +542,7 @@ async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'st
         .get(endpoint)
         .header("X-BB-Session-Credential", &session.session_token)
         .header(ACCEPT, "application/json")
+        .header("Origin", BUILDERLAB_ORIGIN)
         .send()
         .await
         .map_err(|_| "federated_identity_unavailable")?;
@@ -568,7 +577,8 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .local_addr()
         .map_err(|_| "federated_identity_unavailable")?
         .port();
-    let callback_url = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
+    let callback_path = format!("{CALLBACK_PATH}/{}", Uuid::new_v4().simple());
+    let callback_url = format!("http://127.0.0.1:{port}{callback_path}");
     let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/auth/login"))
         .map_err(|_| "federated_identity_unavailable")?;
     login
@@ -577,7 +587,7 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .append_pair("product", "buzz")
         .append_pair("returnTo", &callback_url);
     crate::links::open_browser(login.as_str())?;
-    let callback = callback(listener).await?;
+    let callback = callback(listener, &callback_path).await?;
     eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
     let session = match exchange(
         &callback.code,
@@ -715,15 +725,24 @@ mod tests {
     #[test]
     fn callback_accepts_only_the_loopback_path_and_code() {
         assert_eq!(
-            code_from_callback("GET /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n")
-                .unwrap()
-                .0,
+            code_from_callback(
+                "GET /omarchy-buzz/callback/nonce?code=abc HTTP/1.1\r\n\r\n",
+                "/omarchy-buzz/callback/nonce",
+            )
+            .unwrap()
+            .0,
             "abc"
         );
-        assert!(code_from_callback("GET /other?code=abc HTTP/1.1\r\n\r\n").is_err());
-        assert!(
-            code_from_callback("POST /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n").is_err()
-        );
+        assert!(code_from_callback(
+            "GET /other?code=abc HTTP/1.1\r\n\r\n",
+            "/omarchy-buzz/callback/nonce",
+        )
+        .is_err());
+        assert!(code_from_callback(
+            "POST /omarchy-buzz/callback/nonce?code=abc HTTP/1.1\r\n\r\n",
+            "/omarchy-buzz/callback/nonce",
+        )
+        .is_err());
     }
 
     #[test]
