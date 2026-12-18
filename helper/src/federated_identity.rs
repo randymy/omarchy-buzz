@@ -6,7 +6,7 @@
 //! assertion when a relay connection is opened. Assertions are never placed
 //! in URLs, IPC frames, logs, or Nostr events.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::Engine;
 use nostr::{
     hashes::{sha256, Hash},
     nips::nip98::{HttpData, HttpMethod},
@@ -41,14 +41,13 @@ struct Session {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ExchangeResponse {
+    #[serde(alias = "session_credential")]
     session_token: String,
     expires_at: String,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct SessionResponse {
     expires_at: String,
 }
@@ -337,8 +336,8 @@ async fn callback_response(mut stream: tokio::net::TcpStream, success: bool) {
     let _ = stream.write_all(response.as_bytes()).await;
 }
 
-async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &'static str> {
-    let body = serde_json::json!({ "code": code, "handoff_secret": secret });
+async fn exchange(code: &str, endpoint: &str) -> Result<Session, &'static str> {
+    let body = serde_json::json!({ "code": code });
     let body = serde_json::to_vec(&body).map_err(|_| "federated_identity_unavailable")?;
     let response = client()?
         .post(endpoint)
@@ -533,7 +532,7 @@ pub(crate) async fn agent_assertion(
 async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'static str> {
     let response = client()?
         .get(endpoint)
-        .bearer_auth(&session.session_token)
+        .header("X-BB-Session-Credential", &session.session_token)
         .header(ACCEPT, "application/json")
         .send()
         .await
@@ -569,23 +568,20 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .local_addr()
         .map_err(|_| "federated_identity_unavailable")?
         .port();
-    let secret = URL_SAFE_NO_PAD.encode(Uuid::new_v4().into_bytes());
-    let challenge = URL_SAFE_NO_PAD.encode(sha256::Hash::hash(secret.as_bytes()).to_byte_array());
     let callback_url = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
-    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/login/start"))
+    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/auth/login"))
         .map_err(|_| "federated_identity_unavailable")?;
     login
         .query_pairs_mut()
-        .append_pair("return_to", &callback_url)
-        .append_pair("handoff_challenge", &challenge)
-        .append_pair("handoff_challenge_method", "S256");
+        .append_pair("type", "cli")
+        .append_pair("product", "buzz")
+        .append_pair("returnTo", &callback_url);
     crate::links::open_browser(login.as_str())?;
     let callback = callback(listener).await?;
     eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
     let session = match exchange(
         &callback.code,
-        &secret,
-        &format!("{ADAPTER_BASE}/v1/login/exchange"),
+        &format!("{ADAPTER_BASE}/v1/auth/login/exchange"),
     )
     .await
     {
@@ -596,7 +592,7 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
             return Err(error);
         }
     };
-    let expires_at = match check_session(&session, &format!("{ADAPTER_BASE}/v1/session")).await {
+    let expires_at = match check_session(&session, &format!("{ADAPTER_BASE}/v1/auth/me")).await {
         Ok(expires_at) => expires_at,
         Err(error) => {
             eprintln!("omarchy-buzz: hosted sign-in stage=session result={error}");
@@ -728,5 +724,24 @@ mod tests {
         assert!(
             code_from_callback("POST /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n").is_err()
         );
+    }
+
+    #[test]
+    fn desktop_exchange_response_uses_session_credential() {
+        let response: ExchangeResponse = serde_json::from_str(
+            r#"{"session_credential":"credential","expires_at":"2030-01-01T00:00:00Z","email":"user@example.com"}"#,
+        )
+        .unwrap();
+        assert_eq!(response.session_token, "credential");
+        assert_eq!(response.expires_at, "2030-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn desktop_session_response_ignores_account_fields() {
+        let response: SessionResponse = serde_json::from_str(
+            r#"{"expires_at":"2030-01-01T00:00:00Z","email":"user@example.com","name":"Randy"}"#,
+        )
+        .unwrap();
+        assert_eq!(response.expires_at, "2030-01-01T00:00:00Z");
     }
 }
