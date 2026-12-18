@@ -6,11 +6,11 @@
 //! assertion when a relay connection is opened. Assertions are never placed
 //! in URLs, IPC frames, logs, or Nostr events.
 
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use base64::Engine;
 use nostr::{
     hashes::{sha256, Hash},
     nips::nip98::{HttpData, HttpMethod},
-    EventBuilder, JsonUtil, Keys, Tag,
+    EventBuilder, JsonUtil, Keys, Kind, Tag,
 };
 use reqwest::{
     header::{HeaderValue, ACCEPT, CONTENT_TYPE},
@@ -30,6 +30,7 @@ const KEYRING_SERVICE: &str = "omarchy-buzz.federated-identity.v1";
 const AGENT_KEYRING_SERVICE: &str = "omarchy-buzz.federated-agent.v1";
 const ADAPTER_BASE: &str = "https://app.builderlab.xyz/api/goose";
 const CALLBACK_PATH: &str = "/omarchy-buzz/callback";
+const BUILDERLAB_ORIGIN: &str = "https://app.builderlab.xyz";
 const RESPONSE_BYTES: usize = 64 * 1024;
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -41,16 +42,31 @@ struct Session {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct ExchangeResponse {
+    #[serde(alias = "session_credential")]
     session_token: String,
     expires_at: String,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct SessionResponse {
     expires_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct IdentityBindingChallenge {
+    challenge_id: String,
+    nonce: String,
+    verification_code: String,
+    origin: String,
+    expires_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum IdentityBindingState {
+    Same,
+    Unlinked,
+    Different,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -242,7 +258,23 @@ async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, &'static s
     Ok(bytes)
 }
 
-fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'static str> {
+fn exchange_error_class(body: &[u8]) -> &'static str {
+    let text = String::from_utf8_lossy(body).to_ascii_lowercase();
+    if text.trim() == "unknown login exchange code" {
+        "unknown_code"
+    } else if text.trim_start().starts_with('{') {
+        "json_error"
+    } else if text.trim().is_empty() {
+        "empty_body"
+    } else {
+        "text_error"
+    }
+}
+
+fn code_from_callback(
+    request: &str,
+    expected_path: &str,
+) -> Result<(String, Option<String>), &'static str> {
     let line = request
         .lines()
         .next()
@@ -254,7 +286,7 @@ fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'stati
         .ok_or("federated_identity_rejected")?;
     let url = url::Url::parse(&format!("http://127.0.0.1{target}"))
         .map_err(|_| "federated_identity_rejected")?;
-    if url.path() != CALLBACK_PATH {
+    if url.path() != expected_path {
         return Err("federated_identity_rejected");
     }
     let code = url
@@ -272,7 +304,15 @@ fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'stati
     }
 }
 
-async fn callback(listener: TcpListener) -> Result<String, &'static str> {
+struct CallbackRequest {
+    stream: tokio::net::TcpStream,
+    code: String,
+}
+
+async fn callback(
+    listener: TcpListener,
+    expected_path: &str,
+) -> Result<CallbackRequest, &'static str> {
     let (mut stream, _) = timeout(LOGIN_TIMEOUT, listener.accept())
         .await
         .map_err(|_| "federated_identity_unavailable")?
@@ -294,41 +334,67 @@ async fn callback(listener: TcpListener) -> Result<String, &'static str> {
     }
     let result = std::str::from_utf8(&bytes)
         .ok()
-        .and_then(|request| code_from_callback(request).ok())
+        .and_then(|request| code_from_callback(request, expected_path).ok())
         .ok_or("federated_identity_rejected")?;
-    let body = if result.1.is_some() {
-        "Buzz sign-in was not completed. You can close this tab."
-    } else {
+    if result.1.is_some() {
+        callback_response(stream, false).await;
+        return Err("federated_identity_rejected");
+    }
+    Ok(CallbackRequest {
+        stream,
+        code: result.0,
+    })
+}
+
+async fn callback_response(mut stream: tokio::net::TcpStream, success: bool) {
+    let body = if success {
         "Buzz sign-in completed. You can close this tab."
+    } else {
+        "Buzz sign-in could not be completed. Return to Buzz and try again."
     };
     let response = format!(
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
         body.len(), body
     );
     let _ = stream.write_all(response.as_bytes()).await;
-    result
-        .1
-        .map_or(Ok(result.0), |_| Err("federated_identity_rejected"))
 }
 
-async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &'static str> {
-    let body = serde_json::json!({ "code": code, "handoff_secret": secret });
+async fn exchange(code: &str, endpoint: &str) -> Result<Session, &'static str> {
+    let body = serde_json::json!({ "code": code });
     let body = serde_json::to_vec(&body).map_err(|_| "federated_identity_unavailable")?;
     let response = client()?
         .post(endpoint)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
+        .header("Origin", BUILDERLAB_ORIGIN)
         .body(body)
         .send()
         .await
         .map_err(|_| "federated_identity_unavailable")?;
     if response.status() != StatusCode::OK {
-        return Err(if response.status() == StatusCode::UNAUTHORIZED {
+        let status = response.status();
+        let body = match bounded_body(response).await {
+            Ok(body) => body,
+            Err(error) => {
+                eprintln!(
+                    "omarchy-buzz: hosted sign-in stage=exchange status={} body_error={error}",
+                    status
+                );
+                return Err(error);
+            }
+        };
+        eprintln!(
+            "omarchy-buzz: hosted sign-in stage=exchange status={} error_class={}",
+            status,
+            exchange_error_class(&body)
+        );
+        return Err(if status == StatusCode::UNAUTHORIZED {
             "federated_identity_rejected"
         } else {
             "federated_identity_unavailable"
         });
     }
+    eprintln!("omarchy-buzz: hosted sign-in stage=exchange status=200");
     let body = bounded_body(response).await?;
     let response: ExchangeResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
@@ -375,6 +441,7 @@ async fn obtain_agent_grant(
     let response = client()?
         .post(&endpoint)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header(ACCEPT, "application/json")
         .body(body)
@@ -427,6 +494,7 @@ async fn agent_assertion_with_grant(
         .post(&endpoint)
         .bearer_auth(&grant.access_token)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
         .body(body)
@@ -490,22 +558,213 @@ pub(crate) async fn agent_assertion(
 async fn check_session(session: &Session, endpoint: &str) -> Result<String, &'static str> {
     let response = client()?
         .get(endpoint)
-        .bearer_auth(&session.session_token)
+        .header("X-BB-Session-Credential", &session.session_token)
         .header(ACCEPT, "application/json")
+        .header("Origin", BUILDERLAB_ORIGIN)
         .send()
         .await
         .map_err(|_| "federated_identity_unavailable")?;
     if response.status() != StatusCode::OK {
+        eprintln!(
+            "omarchy-buzz: hosted sign-in stage=session status={}",
+            response.status()
+        );
         return Err(if response.status() == StatusCode::UNAUTHORIZED {
             "federated_identity_rejected"
         } else {
             "federated_identity_unavailable"
         });
     }
+    eprintln!("omarchy-buzz: hosted sign-in stage=session status=200");
     let body = bounded_body(response).await?;
     let response: SessionResponse =
         serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
     Ok(response.expires_at)
+}
+
+async fn builderlab_json(
+    session: &Session,
+    method: reqwest::Method,
+    path: &str,
+    body: serde_json::Value,
+) -> Result<serde_json::Value, &'static str> {
+    let body = serde_json::to_vec(&body).map_err(|_| "federated_identity_unavailable")?;
+    let response = client()?
+        .request(method, format!("{ADAPTER_BASE}{path}"))
+        .header("X-BB-Session-Credential", &session.session_token)
+        .header("Origin", BUILDERLAB_ORIGIN)
+        .header(CONTENT_TYPE, "application/json")
+        .header(ACCEPT, "application/json")
+        .body(body)
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    let status = response.status();
+    let body = bounded_body(response).await?;
+    let value: serde_json::Value =
+        serde_json::from_slice(&body).map_err(|_| "federated_identity_rejected")?;
+    if !status.is_success() {
+        if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+            return Err("federated_identity_rejected");
+        }
+        if value.get("error").is_none() {
+            return Err("federated_identity_unavailable");
+        }
+    }
+    Ok(value)
+}
+
+fn identity_binding_pubkey(value: &serde_json::Value) -> Option<&str> {
+    [
+        value.get("nostr_pubkey"),
+        value.get("public_key"),
+        value.get("pubkey"),
+        value.get("identity").and_then(|v| v.get("nostr_pubkey")),
+        value.get("identity").and_then(|v| v.get("public_key")),
+        value.get("identity").and_then(|v| v.get("pubkey")),
+        value.get("identity").and_then(|v| v.get("pubkey_hex")),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(serde_json::Value::as_str)
+}
+
+fn identity_binding_state(value: &serde_json::Value, local_pubkey: &str) -> IdentityBindingState {
+    if value
+        .get("error")
+        .and_then(|error| error.get("code"))
+        .and_then(serde_json::Value::as_str)
+        .is_some_and(|code| code == "missing_mapping")
+        && value
+            .get("error")
+            .and_then(|error| error.get("setup_needed"))
+            .and_then(serde_json::Value::as_bool)
+            .is_some_and(|setup_needed| setup_needed)
+    {
+        return IdentityBindingState::Unlinked;
+    }
+    if let Some(pubkey) = identity_binding_pubkey(value) {
+        return if pubkey == local_pubkey {
+            IdentityBindingState::Same
+        } else {
+            IdentityBindingState::Different
+        };
+    }
+    let explicitly_unlinked = value
+        .get("linked")
+        .and_then(serde_json::Value::as_bool)
+        .or_else(|| {
+            value
+                .get("identity")
+                .and_then(|v| v.get("linked"))
+                .and_then(serde_json::Value::as_bool)
+        })
+        .is_some_and(|linked| !linked)
+        || value
+            .get("status")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|status| status == "unlinked");
+    if explicitly_unlinked {
+        IdentityBindingState::Unlinked
+    } else {
+        // An ambiguous response must never be treated as permission to bind.
+        IdentityBindingState::Different
+    }
+}
+
+fn binding_event(
+    keys: &Keys,
+    challenge: &IdentityBindingChallenge,
+) -> Result<String, &'static str> {
+    if challenge.origin != BUILDERLAB_ORIGIN
+        || challenge.challenge_id.trim().is_empty()
+        || challenge.nonce.trim().is_empty()
+        || challenge.verification_code.len() != 6
+        || !challenge
+            .verification_code
+            .bytes()
+            .all(|byte| byte.is_ascii_digit())
+        || challenge.expires_at.trim().is_empty()
+    {
+        return Err("federated_identity_rejected");
+    }
+    let tags = [
+        ["challenge_id", challenge.challenge_id.as_str()],
+        ["nonce", challenge.nonce.as_str()],
+        ["verification_code", challenge.verification_code.as_str()],
+        ["audience", "buzz:nostr-identity"],
+        ["action", "bind_nostr_identity"],
+        ["protocol", "buzz-nostr-identity"],
+        ["version", "1"],
+        ["origin", challenge.origin.as_str()],
+        ["expires_at", challenge.expires_at.as_str()],
+    ]
+    .into_iter()
+    .map(|tag| Tag::parse(tag).map_err(|_| "federated_identity_rejected"))
+    .collect::<Result<Vec<_>, _>>()?;
+    EventBuilder::new(Kind::Custom(24243), "")
+        .tags(tags)
+        .sign_with_keys(keys)
+        .map(|event| event.as_json())
+        .map_err(|_| "federated_identity_rejected")
+}
+
+async fn ensure_identity_binding(session: &Session, keys: &Keys) -> Result<(), &'static str> {
+    let current = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/current",
+        serde_json::json!({}),
+    )
+    .await?;
+    match identity_binding_state(&current, &keys.public_key().to_hex()) {
+        IdentityBindingState::Same => return Ok(()),
+        IdentityBindingState::Different => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=binding result=different_identity");
+            return Err("federated_identity_mismatch");
+        }
+        IdentityBindingState::Unlinked => {}
+    }
+
+    let challenge = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/challenge",
+        serde_json::json!({ "origin": BUILDERLAB_ORIGIN }),
+    )
+    .await?;
+    if challenge.get("error").is_some() {
+        return Err("federated_identity_rejected");
+    }
+    let challenge: IdentityBindingChallenge =
+        serde_json::from_value(challenge).map_err(|_| "federated_identity_rejected")?;
+    let signed_payload = binding_event(keys, &challenge)?;
+    let verified = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/verify",
+        serde_json::json!({
+            "challenge_id": challenge.challenge_id,
+            "nonce": challenge.nonce,
+            "signed_payload": signed_payload,
+        }),
+    )
+    .await?;
+    if verified.get("error").is_some() {
+        return Err("federated_identity_rejected");
+    }
+    let current = builderlab_json(
+        session,
+        reqwest::Method::POST,
+        "/v1/buzz/nostr-identities/current",
+        serde_json::json!({}),
+    )
+    .await?;
+    if identity_binding_state(&current, &keys.public_key().to_hex()) != IdentityBindingState::Same {
+        return Err("federated_identity_rejected");
+    }
+    eprintln!("omarchy-buzz: hosted sign-in stage=binding result=ok");
+    Ok(())
 }
 
 /// Starts the browser flow and commits the session only after the adapter's
@@ -521,24 +780,63 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .local_addr()
         .map_err(|_| "federated_identity_unavailable")?
         .port();
-    let secret = URL_SAFE_NO_PAD.encode(Uuid::new_v4().into_bytes());
-    let challenge = URL_SAFE_NO_PAD.encode(sha256::Hash::hash(secret.as_bytes()).to_byte_array());
-    let callback_url = format!("http://127.0.0.1:{port}{CALLBACK_PATH}");
-    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/login/start"))
+    let callback_path = format!("{CALLBACK_PATH}/{}", Uuid::new_v4().simple());
+    let callback_url = format!("http://127.0.0.1:{port}{callback_path}");
+    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/auth/login"))
         .map_err(|_| "federated_identity_unavailable")?;
     login
         .query_pairs_mut()
-        .append_pair("return_to", &callback_url)
-        .append_pair("handoff_challenge", &challenge)
-        .append_pair("handoff_challenge_method", "S256");
+        .append_pair("type", "cli")
+        .append_pair("product", "buzz")
+        .append_pair("returnTo", &callback_url);
     crate::links::open_browser(login.as_str())?;
-    let code = callback(listener).await?;
-    let session = exchange(&code, &secret, &format!("{ADAPTER_BASE}/v1/login/exchange")).await?;
-    let expires_at = check_session(&session, &format!("{ADAPTER_BASE}/v1/session")).await?;
+    let callback = callback(listener, &callback_path).await?;
+    eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
+    let session = match exchange(
+        &callback.code,
+        &format!("{ADAPTER_BASE}/v1/auth/login/exchange"),
+    )
+    .await
+    {
+        Ok(session) => session,
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=exchange result={error}");
+            callback_response(callback.stream, false).await;
+            return Err(error);
+        }
+    };
+    let expires_at = match check_session(&session, &format!("{ADAPTER_BASE}/v1/auth/me")).await {
+        Ok(expires_at) => expires_at,
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=session result={error}");
+            callback_response(callback.stream, false).await;
+            return Err(error);
+        }
+    };
     if !same_expiry(&expires_at, &session.expires_at) {
+        eprintln!("omarchy-buzz: hosted sign-in stage=expiry result=mismatch");
+        callback_response(callback.stream, false).await;
         return Err("federated_identity_rejected");
     }
-    save_session(relay, keys, &session)
+    match ensure_identity_binding(&session, keys).await {
+        Ok(()) => match save_session(relay, keys, &session) {
+            Ok(()) => {
+                eprintln!("omarchy-buzz: hosted sign-in stage=keyring result=ok");
+                callback_response(callback.stream, true).await;
+                Ok(())
+            }
+            Err(error) => {
+                eprintln!("omarchy-buzz: hosted sign-in stage=keyring result={error}");
+                callback_response(callback.stream, false).await;
+                Err(error)
+            }
+        },
+        Err(error) => {
+            eprintln!("omarchy-buzz: hosted sign-in stage=binding result={error}");
+            callback_response(callback.stream, false).await;
+            Err(error)
+        }
+    }
 }
 
 /// Returns a fresh assertion for a hosted relay when a browser session exists.
@@ -563,6 +861,7 @@ pub(crate) async fn assertion(relay: &str, keys: &Keys) -> Result<Option<String>
         .post(&endpoint)
         .bearer_auth(&session.session_token)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
         .body(body)
@@ -637,14 +936,85 @@ mod tests {
     #[test]
     fn callback_accepts_only_the_loopback_path_and_code() {
         assert_eq!(
-            code_from_callback("GET /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n")
-                .unwrap()
-                .0,
+            code_from_callback(
+                "GET /omarchy-buzz/callback/nonce?code=abc HTTP/1.1\r\n\r\n",
+                "/omarchy-buzz/callback/nonce",
+            )
+            .unwrap()
+            .0,
             "abc"
         );
-        assert!(code_from_callback("GET /other?code=abc HTTP/1.1\r\n\r\n").is_err());
-        assert!(
-            code_from_callback("POST /omarchy-buzz/callback?code=abc HTTP/1.1\r\n\r\n").is_err()
+        assert!(code_from_callback(
+            "GET /other?code=abc HTTP/1.1\r\n\r\n",
+            "/omarchy-buzz/callback/nonce",
+        )
+        .is_err());
+        assert!(code_from_callback(
+            "POST /omarchy-buzz/callback/nonce?code=abc HTTP/1.1\r\n\r\n",
+            "/omarchy-buzz/callback/nonce",
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn desktop_exchange_response_uses_session_credential() {
+        let response: ExchangeResponse = serde_json::from_str(
+            r#"{"session_credential":"credential","expires_at":"2030-01-01T00:00:00Z","email":"user@example.com"}"#,
+        )
+        .unwrap();
+        assert_eq!(response.session_token, "credential");
+        assert_eq!(response.expires_at, "2030-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn desktop_session_response_ignores_account_fields() {
+        let response: SessionResponse = serde_json::from_str(
+            r#"{"expires_at":"2030-01-01T00:00:00Z","email":"user@example.com","name":"Randy"}"#,
+        )
+        .unwrap();
+        assert_eq!(response.expires_at, "2030-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn identity_binding_state_never_treats_another_key_as_unlinked() {
+        let current = serde_json::json!({
+            "linked": false,
+            "nostr_pubkey": "other"
+        });
+        assert_eq!(
+            identity_binding_state(&current, "local"),
+            IdentityBindingState::Different
         );
+    }
+
+    #[test]
+    fn identity_binding_state_requires_explicit_unlinked_response() {
+        assert_eq!(
+            identity_binding_state(&serde_json::json!({}), "local"),
+            IdentityBindingState::Different
+        );
+        assert_eq!(
+            identity_binding_state(&serde_json::json!({ "linked": false }), "local"),
+            IdentityBindingState::Unlinked
+        );
+    }
+
+    #[test]
+    fn identity_binding_event_matches_desktop_shape() {
+        let keys = Keys::generate();
+        let challenge = IdentityBindingChallenge {
+            challenge_id: "550e8400-e29b-41d4-a716-446655440000".into(),
+            nonce: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"[..43].into(),
+            verification_code: "123456".into(),
+            origin: BUILDERLAB_ORIGIN.into(),
+            expires_at: "2030-01-01T00:00:00Z".into(),
+        };
+        let event: nostr::Event =
+            serde_json::from_str(&binding_event(&keys, &challenge).unwrap()).unwrap();
+        assert_eq!(event.kind, Kind::Custom(24243));
+        assert_eq!(event.content, "");
+        assert_eq!(event.pubkey, keys.public_key());
+        assert!(event.verify_id());
+        assert!(event.verify_signature());
     }
 }

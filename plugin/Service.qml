@@ -893,7 +893,7 @@ Item {
       + (historyOlderState === "unavailable" && !olderLoading ? " · older messages could not be loaded" : "") : ({request_busy: "Helper busy · refresh again", history_timeout: "History request timed out", history_invalid: "History response could not be validated", history_access_denied: "History unavailable for this room"})[historyCategory] || "History not available yet"
   readonly property string barLabel: sampleMode ? "TEST" : category === "clock_skew" && connection !== "authenticated" ? "Clock" : reconnecting ? "Reconnecting" : ({unconfigured: "Setup", connecting: "Connecting", authenticated: "Connected", identity_locked: "Locked", disconnected: "Offline", unavailable: "Error"})[connection] || "Error"
   readonly property string barSymbol: sampleMode ? "T" : category === "clock_skew" && connection !== "authenticated" ? "!" : reconnecting ? "…" : ({unconfigured: "?", connecting: "…", authenticated: "✓", identity_locked: "!", disconnected: "○", unavailable: "!"})[connection] || "!"
-  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : ["relay_federated_identity_required", "federated_identity_rejected"].indexOf(category) !== -1 ? "Hosted sign-in required" : category === "federated_identity_unavailable" ? "Hosted sign-in unavailable" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
+  readonly property string statusLabel: sampleMode ? "Sample data" : category === "incompatible_response" ? "Incompatible helper" : category === "identity_access_pending" ? "Waiting for secret store unlock" : ["relay_federated_identity_required", "federated_identity_rejected", "federated_identity_mismatch"].indexOf(category) !== -1 ? "Hosted sign-in required" : category === "federated_identity_unavailable" ? "Hosted sign-in unavailable" : category === "clock_skew" && connection !== "authenticated" ? clockSkewText(clockSkewSeconds) : reconnecting ? (sessionFailed ? "Helper unavailable · reconnecting…" : "Reconnecting…") : ({
     unconfigured: "", connecting: "Connecting", authenticated: historyState === "snapshot" ? "Authenticated · recent snapshot" : historyState === "loading" ? "Authenticated · history loading"
       : noRoomsJoined && selectedRoom === null ? "Authenticated · no rooms joined yet" : "Authenticated · history unavailable",
     identity_locked: "Identity locked", disconnected: "Disconnected", unavailable: "Helper unavailable"
@@ -914,6 +914,8 @@ Item {
     ? "The relay sent more than this client accepts before sign-in finished (oversized or too many messages), so the connection was closed. The helper keeps retrying on its own; if it keeps happening, the relay may be misbehaving."
     : ["relay_federated_identity_required", "federated_identity_rejected"].indexOf(category) !== -1
     ? "Sign in to this hosted community in your browser, then return here."
+    : category === "federated_identity_mismatch"
+    ? "This Buzz account is linked to another identity. Use a different account or switch its linked identity."
     : category === "federated_identity_unavailable"
     ? "Hosted sign-in is temporarily unavailable. Try again."
     : category === "clock_skew" && connection !== "authenticated"
@@ -1283,6 +1285,7 @@ Item {
     : federatedIdentityState === "failed" ? ({
       federated_identity_unavailable: "Could not complete hosted sign-in. Try again.",
       federated_identity_rejected: "Hosted sign-in was rejected. Try again.",
+      federated_identity_mismatch: "This Buzz account is linked to another identity. Use a different account or switch its linked identity.",
       federated_identity_unsupported: "Hosted sign-in is not available for this community.",
       identity_missing: "Create or unlock your Buzz identity first."
     })[federatedIdentityCategory] || "Hosted sign-in failed. Try again." : ""
@@ -3168,7 +3171,7 @@ Item {
         "attachment_type_refused", "attachment_storage_unavailable", "status_invalid", "status_rate_limited", "status_rejected",
         "join_invalid", "join_rate_limited", "join_busy", "join_last", "join_full", "community_unknown", "name_invalid", "leave_owner",
         "notify_scope_changed", "link_scope_changed", "link_invalid", "link_launcher_missing", "link_launch_failed",
-        "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported"].indexOf(frame.category) !== -1) {
+        "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_mismatch", "federated_identity_unsupported"].indexOf(frame.category) !== -1) {
       if (instanceId === "" || frame.instanceId !== instanceId) return false
       if (!boundedString(frame.id, 128) || !/^ui-[0-9]+$/.test(frame.id) && !uuidValue(frame.id)) { fail("invalid_response"); return false }
       // Said plainly; the URL is never part of the answer.
@@ -3309,7 +3312,7 @@ Item {
     }
     var state = frame.status
     var states = ["unconfigured", "connecting", "authenticated", "identity_locked", "disconnected", "unavailable"]
-    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_unsupported", "config_unavailable", "invalid_config"]
+    var categories = ["identity_access_pending", "identity_missing", "identity_locked", "identity_invalid", "identity_unavailable", "auth_rejected", "clock_skew", "relay_timeout", "relay_unavailable", "relay_resource_limit", "relay_protocol_error", "relay_federated_identity_required", "federated_identity_unavailable", "federated_identity_rejected", "federated_identity_mismatch", "federated_identity_unsupported", "config_unavailable", "invalid_config"]
     if (states.indexOf(state.connection) === -1
         || (state.category !== null && categories.indexOf(state.category) === -1)
         || !validClockSkew(state.clockSkewSeconds)
