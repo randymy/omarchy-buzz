@@ -242,6 +242,25 @@ async fn bounded_body(response: reqwest::Response) -> Result<Vec<u8>, &'static s
     Ok(bytes)
 }
 
+fn exchange_error_class(body: &[u8]) -> &'static str {
+    let text = String::from_utf8_lossy(body).to_ascii_lowercase();
+    if text.contains("unknown login exchange code") {
+        "unknown_code"
+    } else if text.contains("handoff") || text.contains("challenge") {
+        "handoff_rejected"
+    } else if text.contains("expired") || text.contains("timeout") {
+        "expired"
+    } else if text.contains("account") || text.contains("product") {
+        "account_rejected"
+    } else if text.trim_start().starts_with('{') {
+        "json_error"
+    } else if text.trim().is_empty() {
+        "empty_body"
+    } else {
+        "text_error"
+    }
+}
+
 fn code_from_callback(request: &str) -> Result<(String, Option<String>), &'static str> {
     let line = request
         .lines()
@@ -336,11 +355,14 @@ async fn exchange(code: &str, secret: &str, endpoint: &str) -> Result<Session, &
         .await
         .map_err(|_| "federated_identity_unavailable")?;
     if response.status() != StatusCode::OK {
+        let status = response.status();
+        let body = bounded_body(response).await.unwrap_or_default();
         eprintln!(
-            "omarchy-buzz: hosted sign-in stage=exchange status={}",
-            response.status()
+            "omarchy-buzz: hosted sign-in stage=exchange status={} error_class={}",
+            status,
+            exchange_error_class(&body)
         );
-        return Err(if response.status() == StatusCode::UNAUTHORIZED {
+        return Err(if status == StatusCode::UNAUTHORIZED {
             "federated_identity_rejected"
         } else {
             "federated_identity_unavailable"
