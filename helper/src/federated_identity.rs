@@ -425,6 +425,7 @@ async fn obtain_agent_grant(
     let response = client()?
         .post(&endpoint)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header(ACCEPT, "application/json")
         .body(body)
@@ -477,6 +478,7 @@ async fn agent_assertion_with_grant(
         .post(&endpoint)
         .bearer_auth(&grant.access_token)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
         .body(body)
@@ -651,6 +653,7 @@ pub(crate) async fn assertion(relay: &str, keys: &Keys) -> Result<Option<String>
         .post(&endpoint)
         .bearer_auth(&session.session_token)
         .header("Nostr-Authorization", proof)
+        .header("Origin", BUILDERLAB_ORIGIN)
         .header(CONTENT_TYPE, "application/json")
         .header(ACCEPT, "application/json")
         .body(body)
