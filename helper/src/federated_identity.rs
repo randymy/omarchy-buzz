@@ -302,6 +302,7 @@ async fn callback(listener: TcpListener) -> Result<CallbackRequest, &'static str
         .and_then(|request| code_from_callback(request).ok())
         .ok_or("federated_identity_rejected")?;
     if result.1.is_some() {
+        callback_response(stream, false).await;
         return Err("federated_identity_rejected");
     }
     Ok(CallbackRequest {
