@@ -120,13 +120,44 @@ pub fn validate(url: &str) -> Option<String> {
 pub fn argv(mode: Mode, url: &str, dir: &Path, systemd_run: Option<&Path>) -> Vec<String> {
     let launcher = |name: &str| dir.join(name).to_string_lossy().into_owned();
     let mut command = match mode {
-        Mode::Browser => vec![launcher("omarchy-launch-browser"), url.to_owned()],
+        Mode::Browser => browser_argv(url, dir, None, false),
         Mode::Floating => vec![
             launcher("omarchy-launch-webapp"),
             url.to_owned(),
             format!("--class={FLOATING_CLASS}"),
         ],
     };
+    match systemd_run {
+        Some(program) => {
+            let mut full: Vec<String> = [
+                program.to_string_lossy().as_ref(),
+                "--user",
+                "--scope",
+                "--collect",
+                "--quiet",
+                "--",
+            ]
+            .iter()
+            .map(|part| (*part).to_owned())
+            .collect();
+            full.append(&mut command);
+            full
+        }
+        None => command,
+    }
+}
+
+fn browser_argv(
+    url: &str,
+    dir: &Path,
+    systemd_run: Option<&Path>,
+    private: bool,
+) -> Vec<String> {
+    let mut command = vec![dir.join("omarchy-launch-browser").to_string_lossy().into_owned()];
+    if private {
+        command.push("--private".to_owned());
+    }
+    command.push(url.to_owned());
     match systemd_run {
         Some(program) => {
             let mut full: Vec<String> = [
@@ -244,6 +275,17 @@ pub fn open(mode: Mode, url: &str) -> Result<(), &'static str> {
 /// Opens a trusted browser destination for an interactive sign-in flow.
 /// Unlike message links this is called only with a helper-generated URL.
 pub(crate) fn open_browser(url: &str) -> Result<(), &'static str> {
+    open_browser_with_args(url, false)
+}
+
+/// Opens a trusted browser destination in a private window. This is used for
+/// account sign-in so an existing browser session cannot silently select the
+/// wrong hosted account.
+pub(crate) fn open_private_browser(url: &str) -> Result<(), &'static str> {
+    open_browser_with_args(url, true)
+}
+
+fn open_browser_with_args(url: &str, private: bool) -> Result<(), &'static str> {
     let url = validate(url).ok_or("link_invalid")?;
     let dir = launcher_dir().ok_or("link_launcher_missing")?;
     if !dir.join("omarchy-launch-browser").is_file() {
@@ -254,7 +296,7 @@ pub(crate) fn open_browser(url: &str) -> Result<(), &'static str> {
         .is_file()
         .then(|| Path::new(SYSTEMD_RUN));
     run(
-        &argv(Mode::Browser, &url, &dir, systemd_run),
+        &browser_argv(&url, &dir, systemd_run, private),
         &path,
         EARLY_EXIT,
     )
@@ -405,6 +447,14 @@ mod tests {
                 "/usr/share/omarchy/bin/omarchy-launch-browser".to_owned(),
                 url.to_owned()
             ]
+        );
+        assert_eq!(
+            browser_argv(url, dir, Some(scope), true),
+            with(&[
+                "/usr/share/omarchy/bin/omarchy-launch-browser",
+                "--private",
+                url
+            ])
         );
     }
 
