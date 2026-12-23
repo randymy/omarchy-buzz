@@ -962,7 +962,6 @@ mod tests {
     }
 
     #[test]
-    #[test]
     fn login_url_keeps_callback_and_cli_product() {
         let login = login_url("http://127.0.0.1:4567/omarchy-buzz/callback/test").unwrap();
         let query: std::collections::HashMap<_, _> = login.query_pairs().into_owned().collect();
