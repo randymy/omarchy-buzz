@@ -1003,9 +1003,15 @@ mod tests {
         let query: std::collections::HashMap<_, _> =
             authorize.query_pairs().into_owned().collect();
         assert_eq!(query.get("prompt"), Some(&"select_account".to_owned()));
-        assert!(select_account_url("https://evil.example/authorize?state=state").is_err());
-        assert!(select_account_url("http://login.builderlab.xyz/authorize?state=state").is_err());
-        assert!(select_account_url("https://login.builderlab.xyz/not-authorize?state=state").is_err());
+        assert!(
+            select_account_url("https://evil.example/authorize?state=state").is_err()
+        );
+        assert!(
+            select_account_url("http://login.builderlab.xyz/authorize?state=state").is_err()
+        );
+        assert!(
+            select_account_url("https://login.builderlab.xyz/not-authorize?state=state").is_err()
+        );
     }
 
     #[test]
