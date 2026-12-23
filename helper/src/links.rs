@@ -147,12 +147,7 @@ pub fn argv(mode: Mode, url: &str, dir: &Path, systemd_run: Option<&Path>) -> Ve
     }
 }
 
-fn browser_argv(
-    url: &str,
-    dir: &Path,
-    systemd_run: Option<&Path>,
-    private: bool,
-) -> Vec<String> {
+fn browser_argv(url: &str, dir: &Path, systemd_run: Option<&Path>, private: bool) -> Vec<String> {
     let mut command = vec![dir
         .join("omarchy-launch-browser")
         .to_string_lossy()
