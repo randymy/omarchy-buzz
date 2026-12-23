@@ -709,6 +709,21 @@ fn binding_event(
         .map_err(|_| "federated_identity_rejected")
 }
 
+fn login_url(callback_url: &str) -> Result<url::Url, &'static str> {
+    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/auth/login"))
+        .map_err(|_| "federated_identity_unavailable")?;
+    login
+        .query_pairs_mut()
+        .append_pair("type", "cli")
+        .append_pair("product", "buzz")
+        // Recovery must let the user choose the Builderlab account. Without
+        // this, an existing browser session can silently authenticate a
+        // different account and then fail the local Nostr identity binding.
+        .append_pair("prompt", "login")
+        .append_pair("returnTo", callback_url);
+    Ok(login)
+}
+
 async fn ensure_identity_binding(session: &Session, keys: &Keys) -> Result<(), &'static str> {
     let current = builderlab_json(
         session,
@@ -782,13 +797,7 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .port();
     let callback_path = format!("{CALLBACK_PATH}/{}", Uuid::new_v4().simple());
     let callback_url = format!("http://127.0.0.1:{port}{callback_path}");
-    let mut login = url::Url::parse(&format!("{ADAPTER_BASE}/v1/auth/login"))
-        .map_err(|_| "federated_identity_unavailable")?;
-    login
-        .query_pairs_mut()
-        .append_pair("type", "cli")
-        .append_pair("product", "buzz")
-        .append_pair("returnTo", &callback_url);
+    let login = login_url(&callback_url)?;
     crate::links::open_browser(login.as_str())?;
     let callback = callback(listener, &callback_path).await?;
     eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
@@ -954,6 +963,19 @@ mod tests {
             "/omarchy-buzz/callback/nonce",
         )
         .is_err());
+    }
+
+    #[test]
+    fn login_url_forces_account_selection() {
+        let login = login_url("http://127.0.0.1:4567/omarchy-buzz/callback/test").unwrap();
+        let query: std::collections::HashMap<_, _> = login.query_pairs().into_owned().collect();
+        assert_eq!(query.get("type"), Some(&"cli".to_owned()));
+        assert_eq!(query.get("product"), Some(&"buzz".to_owned()));
+        assert_eq!(query.get("prompt"), Some(&"login".to_owned()));
+        assert_eq!(
+            query.get("returnTo"),
+            Some(&"http://127.0.0.1:4567/omarchy-buzz/callback/test".to_owned())
+        );
     }
 
     #[test]
