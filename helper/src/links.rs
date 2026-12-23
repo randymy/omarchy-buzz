@@ -153,7 +153,10 @@ fn browser_argv(
     systemd_run: Option<&Path>,
     private: bool,
 ) -> Vec<String> {
-    let mut command = vec![dir.join("omarchy-launch-browser").to_string_lossy().into_owned()];
+    let mut command = vec![dir
+        .join("omarchy-launch-browser")
+        .to_string_lossy()
+        .into_owned()];
     if private {
         command.push("--private".to_owned());
     }
