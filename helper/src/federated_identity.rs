@@ -13,7 +13,7 @@ use nostr::{
     EventBuilder, JsonUtil, Keys, Kind, Tag,
 };
 use reqwest::{
-    header::{HeaderValue, ACCEPT, CONTENT_TYPE},
+    header::{HeaderValue, ACCEPT, CONTENT_TYPE, LOCATION},
     redirect::Policy,
     Client, StatusCode,
 };
@@ -31,6 +31,7 @@ const AGENT_KEYRING_SERVICE: &str = "omarchy-buzz.federated-agent.v1";
 const ADAPTER_BASE: &str = "https://app.builderlab.xyz/api/goose";
 const CALLBACK_PATH: &str = "/omarchy-buzz/callback";
 const BUILDERLAB_ORIGIN: &str = "https://app.builderlab.xyz";
+const BUILDERLAB_LOGIN_HOST: &str = "login.builderlab.xyz";
 const RESPONSE_BYTES: usize = 64 * 1024;
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -716,12 +717,40 @@ fn login_url(callback_url: &str) -> Result<url::Url, &'static str> {
         .query_pairs_mut()
         .append_pair("type", "cli")
         .append_pair("product", "buzz")
-        // Recovery must let the user choose the Builderlab account. Without
-        // this, an existing browser session can silently authenticate a
-        // different account and then fail the local Nostr identity binding.
-        .append_pair("prompt", "login")
         .append_pair("returnTo", callback_url);
     Ok(login)
+}
+
+fn select_account_url(location: &str) -> Result<url::Url, &'static str> {
+    let mut authorize = url::Url::parse(location).map_err(|_| "federated_identity_unavailable")?;
+    if authorize.scheme() != "https"
+        || authorize.host_str() != Some(BUILDERLAB_LOGIN_HOST)
+        || authorize.path() != "/authorize"
+    {
+        return Err("federated_identity_unavailable");
+    }
+    authorize
+        .query_pairs_mut()
+        .append_pair("prompt", "select_account");
+    Ok(authorize)
+}
+
+async fn browser_login_url(callback_url: &str) -> Result<url::Url, &'static str> {
+    let login = login_url(callback_url)?;
+    let response = client()?
+        .get(login.as_str())
+        .send()
+        .await
+        .map_err(|_| "federated_identity_unavailable")?;
+    if !response.status().is_redirection() {
+        return Err("federated_identity_unavailable");
+    }
+    let location = response
+        .headers()
+        .get(LOCATION)
+        .and_then(|value| value.to_str().ok())
+        .ok_or("federated_identity_unavailable")?;
+    select_account_url(location)
 }
 
 async fn ensure_identity_binding(session: &Session, keys: &Keys) -> Result<(), &'static str> {
@@ -797,7 +826,7 @@ pub(crate) async fn sign_in(relay: &str, keys: &Keys) -> Result<(), &'static str
         .port();
     let callback_path = format!("{CALLBACK_PATH}/{}", Uuid::new_v4().simple());
     let callback_url = format!("http://127.0.0.1:{port}{callback_path}");
-    let login = login_url(&callback_url)?;
+    let login = browser_login_url(&callback_url).await?;
     crate::links::open_browser(login.as_str())?;
     let callback = callback(listener, &callback_path).await?;
     eprintln!("omarchy-buzz: hosted sign-in stage=callback accepted");
@@ -966,12 +995,25 @@ mod tests {
     }
 
     #[test]
-    fn login_url_forces_account_selection() {
+    fn select_account_url_adds_prompt_only_to_builderlab_authorize() {
+        let authorize = select_account_url(
+            "https://login.builderlab.xyz/authorize?client_id=test&state=state",
+        )
+        .unwrap();
+        let query: std::collections::HashMap<_, _> =
+            authorize.query_pairs().into_owned().collect();
+        assert_eq!(query.get("prompt"), Some(&"select_account".to_owned()));
+        assert!(select_account_url("https://evil.example/authorize?state=state").is_err());
+        assert!(select_account_url("http://login.builderlab.xyz/authorize?state=state").is_err());
+        assert!(select_account_url("https://login.builderlab.xyz/not-authorize?state=state").is_err());
+    }
+
+    #[test]
+    fn login_url_keeps_callback_and_cli_product() {
         let login = login_url("http://127.0.0.1:4567/omarchy-buzz/callback/test").unwrap();
         let query: std::collections::HashMap<_, _> = login.query_pairs().into_owned().collect();
         assert_eq!(query.get("type"), Some(&"cli".to_owned()));
         assert_eq!(query.get("product"), Some(&"buzz".to_owned()));
-        assert_eq!(query.get("prompt"), Some(&"login".to_owned()));
         assert_eq!(
             query.get("returnTo"),
             Some(&"http://127.0.0.1:4567/omarchy-buzz/callback/test".to_owned())
